@@ -18,3 +18,4 @@ jobs:
     uses: ./.github/workflows/build-agent-init.yml
     with:
       version: v0.0.0
+      coverage: true

@@ -160,8 +160,11 @@ func prepareReleaseFixture(t *testing.T, tag string) (target, calls string) {
 	path := filepath.Join(dir, "gh")
 	target = filepath.Join(dir, "installed")
 	calls = filepath.Join(dir, "calls.log")
-	replacement := "replacement executable"
-	digest := sha256.Sum256([]byte(replacement))
+	replacement := filepath.Join(dir, "replacement")
+	digest := sha256.Sum256([]byte("replacement executable"))
+	if err := os.WriteFile(replacement, []byte("replacement executable"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	const mock = `#!/bin/sh
 set -eu
 test "$1" = release
@@ -176,7 +179,7 @@ case "$2" in
     printf 'download %s\n' "$3" >> "$AGENT_TEST_RELEASE_CALLS"
     shift 3
     while test "$1" != --dir; do shift; done
-    printf 'replacement executable' > "$2/$AGENT_TEST_RELEASE_ASSET"
+    cp "$AGENT_TEST_RELEASE_SOURCE" "$2/$AGENT_TEST_RELEASE_ASSET"
     if test "$AGENT_TEST_RELEASE_MODE" = invalid-checksum; then
       printf 'invalid  %s\n' "$AGENT_TEST_RELEASE_ASSET" > "$2/checksums.txt"
     else
@@ -197,6 +200,7 @@ esac
 	t.Setenv("AGENT_TEST_RELEASE_MODE", "")
 	t.Setenv("AGENT_TEST_RELEASE_CALLS", calls)
 	t.Setenv("AGENT_TEST_RELEASE_ASSET", asset)
+	t.Setenv("AGENT_TEST_RELEASE_SOURCE", replacement)
 	t.Setenv("AGENT_TEST_RELEASE_DIGEST", fmt.Sprintf("%x", digest))
 	return target, calls
 }
