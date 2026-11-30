@@ -184,6 +184,8 @@ O arquivo de prompt e a skill `autonomous-batch` orientam a IA a:
 - Bloquear issues incompletas sem interromper as demais do lote.
 - Continuar até não haver mais issues prontas.
 
+Após um merge bem-sucedido, a skill pode criar uma tarefa opcional de domínio no Todoist para features observáveis. A tarefa é criada no projeto `projetos`, recebe as labels do repositório e `review`, e contém um resumo estruturado do problema, comportamento, fluxo, decisões, limites e pontos-chave. Bugs, refactors, documentação, testes e mudanças internas não geram tarefas. Se o host não oferecer o conector Todoist, o lote continua normalmente e registra a revisão como ignorada.
+
 ## Exemplos
 
 ```bash

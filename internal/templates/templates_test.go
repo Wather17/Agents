@@ -2,6 +2,7 @@ package templates
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -218,6 +219,50 @@ func TestProjectDocsMapping(t *testing.T) {
 		rules, err := IgnoredEntries(agent)
 		if err != nil || !slices.Contains(rules, "/"+path) {
 			t.Errorf("%s missing scoped ignore for %s: %v", agent, path, err)
+		}
+	}
+}
+
+func TestAutonomousBatchSkillContainsTodoistReviewContract(t *testing.T) {
+	data, err := Read("files/skills/autonomous-batch/SKILL.md")
+	if err != nil {
+		t.Fatalf("failed to read autonomous-batch skill: %v", err)
+	}
+
+	skill := string(data)
+	for _, expected := range []string{
+		"### Revisão de domínio no Todoist",
+		"capacidade observável",
+		"projeto ativo com o nome exato `projetos`",
+		"`review`",
+		"Antes de criar, procure uma tarefa existente",
+		"Source: <URL canônica da issue>",
+		"sua ausência ou falha nunca pode bloquear o merge",
+		"## Explique sem consultar o código",
+	} {
+		if !strings.Contains(skill, expected) {
+			t.Errorf("autonomous-batch skill missing Todoist review contract %q", expected)
+		}
+	}
+}
+
+func TestRefineIssuesSkillContainsPlanModeContract(t *testing.T) {
+	data, err := Read("files/skills/refine-issues/SKILL.md")
+	if err != nil {
+		t.Fatalf("failed to read refine-issues skill: %v", err)
+	}
+
+	skill := string(data)
+	for _, expected := range []string{
+		"## 1.1. Contrato no Modo Plan",
+		"não implementar a mudança descrita nela",
+		"não autoriza alterar código de produção, testes ou configuração",
+		"`status:ready`, `status:needs-refinement` ou `status:blocked`",
+		"somente depois de obter consenso",
+		"Se o usuário mudar explicitamente o objetivo para implementação",
+	} {
+		if !strings.Contains(skill, expected) {
+			t.Errorf("refine-issues skill missing plan-mode contract %q", expected)
 		}
 	}
 }
