@@ -64,7 +64,7 @@ Para cada issue selecionada:
 4. Para trabalho novo, crie a branch `issue/<numero>-<slug>` em worktree isolado a partir de `origin/main`. Para retomada, siga com a branch e o PR existentes.
 5. Implemente a menor solução completa, preservando padrões existentes.
 6. Adicione ou atualize testes para o fluxo principal, erros e casos de borda relevantes.
-7. Atualize documentação quando o comportamento público mudar.
+7. Consulte `project-docs` para registrar uso, decisões e casos confirmados que ajudem na manutenção.
 8. Execute formatação, testes, lint/vet e build aplicáveis ao projeto.
 9. Revise o diff procurando alterações fora do escopo, regressões e secrets.
 
@@ -110,3 +110,4 @@ Ao parar, registre o motivo na issue/PR, indique exatamente o que foi investigad
 - `refine-issues`: entrevista interativa que transforma ideias do usuário em issues prontas.
 - `audit-issues`: auditoria autônoma do repositório que cria issues de QA sem diálogo.
 - `autonomous-batch`: organiza e executa a fila de issues com os gates deste arquivo.
+- `project-docs`: verifica o que vale registrar na documentação e onde registrar.

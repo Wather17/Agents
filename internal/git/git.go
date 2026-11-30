@@ -2,6 +2,7 @@
 package git
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -13,13 +14,26 @@ import (
 func IsRepository(path string) bool {
 	cmd := exec.Command("git", "rev-parse", "--git-dir")
 	cmd.Dir = path
-	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
 		return false
 	}
 	gitDir := strings.TrimSpace(string(out))
 	return filepath.IsAbs(gitDir) || filepath.IsLocal(gitDir)
+}
+
+// IsIgnored reports whether Git excludes the given path inside the repository.
+func IsIgnored(path, file string) (bool, error) {
+	cmd := exec.Command("git", "check-ignore", "--quiet", "--", file)
+	cmd.Dir = path
+	if out, err := cmd.CombinedOutput(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return false, nil
+		}
+		return false, fmt.Errorf("checking Git ignore for %q: %w: %s", file, err, strings.TrimSpace(string(out)))
+	}
+	return true, nil
 }
 
 // HasChanges returns true if any of the given paths has uncommitted changes.

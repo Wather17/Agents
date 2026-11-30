@@ -23,8 +23,8 @@ func TestInstallCreatesFiles(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(installed) != 5 {
-		t.Fatalf("expected 5 installed files, got %d", len(installed))
+	if len(installed) != 7 {
+		t.Fatalf("expected 7 installed files, got %d", len(installed))
 	}
 	if len(skipped) != 0 {
 		t.Fatalf("expected 0 skipped files, got %d", len(skipped))
@@ -78,8 +78,8 @@ func TestInstallSkipsIdenticalFiles(t *testing.T) {
 	if len(installed) != 0 {
 		t.Fatalf("expected 0 installed files, got %d", len(installed))
 	}
-	if len(skipped) != 5 {
-		t.Fatalf("expected 5 skipped files, got %d", len(skipped))
+	if len(skipped) != 6 {
+		t.Fatalf("expected 6 skipped files, got %d", len(skipped))
 	}
 }
 
@@ -256,8 +256,8 @@ func TestInstallCreatesOpenCodeFiles(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(installed) != 5 {
-		t.Fatalf("expected 5 installed files, got %d", len(installed))
+	if len(installed) != 7 {
+		t.Fatalf("expected 7 installed files, got %d", len(installed))
 	}
 	if len(skipped) != 0 {
 		t.Fatalf("expected 0 skipped files, got %d", len(skipped))
@@ -307,7 +307,7 @@ func TestInstallCreatesCodexAndClaudeFiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(installed) != 5 || len(skipped) != 0 {
+			if len(installed) != 7 || len(skipped) != 0 {
 				t.Fatalf("unexpected results: installed=%d skipped=%d", len(installed), len(skipped))
 			}
 			for _, path := range []string{tt.prompt, tt.skillTarget, manifestFilename} {
@@ -328,7 +328,7 @@ func TestInstallCodexAndOpenCodeSharePrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(installed) != 3 || len(skipped) != 2 {
+	if len(installed) != 4 || len(skipped) != 2 {
 		t.Fatalf("expected only opencode skills installed: installed=%d skipped=%d", len(installed), len(skipped))
 	}
 	for _, result := range skipped {
@@ -375,7 +375,7 @@ func TestInstallMultipleAgents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gemini install should succeed: %v", err)
 	}
-	if len(installed) != 5 || len(skipped) != 0 {
+	if len(installed) != 7 || len(skipped) != 0 {
 		t.Fatalf("unexpected gemini install result: installed=%d skipped=%d", len(installed), len(skipped))
 	}
 
@@ -384,8 +384,8 @@ func TestInstallMultipleAgents(t *testing.T) {
 		t.Fatalf("opencode install after gemini should succeed: %v", err)
 	}
 
-	if len(installed) != 4 {
-		t.Fatalf("expected 4 installed files for opencode, got %d", len(installed))
+	if len(installed) != 5 {
+		t.Fatalf("expected 5 installed files for opencode, got %d", len(installed))
 	}
 	if installed[0].Path != filepath.Join(target, "AGENTS.md") {
 		t.Errorf("expected AGENTS.md to be installed, got %s", installed[0].Path)
@@ -446,8 +446,8 @@ func TestUpgradeUpdatesExistingPrompts(t *testing.T) {
 	if installed[0].Path != filepath.Join(target, "GEMINI.md") {
 		t.Errorf("expected GEMINI.md to be updated, got %s", installed[0].Path)
 	}
-	if len(skipped) != 3 {
-		t.Fatalf("expected 3 skipped files, got %d", len(skipped))
+	if len(skipped) != 4 {
+		t.Fatalf("expected 4 skipped files, got %d", len(skipped))
 	}
 
 	content, err := os.ReadFile(filepath.Join(target, "GEMINI.md"))
@@ -496,8 +496,8 @@ func TestUpgradeUpdatesSkillAndAgent(t *testing.T) {
 			t.Errorf("%s was not updated to template content", r.Path)
 		}
 	}
-	if len(skipped) != 1 {
-		t.Fatalf("expected 1 skipped file (GEMINI.md), got %d", len(skipped))
+	if len(skipped) != 2 {
+		t.Fatalf("expected 2 skipped files (GEMINI.md and project-docs), got %d", len(skipped))
 	}
 }
 
@@ -543,8 +543,8 @@ func TestUpgradeInstallsMissingAuxiliaryFilesForExistingAgents(t *testing.T) {
 			if err != nil {
 				t.Fatalf("upgrade should succeed: %v", err)
 			}
-			if len(installed) != 3 {
-				t.Fatalf("expected 3 auxiliary files to be installed, got %d", len(installed))
+			if len(installed) != 4 {
+				t.Fatalf("expected 4 auxiliary files to be installed, got %d", len(installed))
 			}
 			if len(skipped) != 1 {
 				t.Fatalf("expected the existing prompt to be skipped, got %d skipped files", len(skipped))
@@ -660,8 +660,8 @@ func TestUpgradeDoesNotInstallNewAgents(t *testing.T) {
 	if len(installed) != 0 {
 		t.Fatalf("expected 0 updated files, got %d", len(installed))
 	}
-	if len(skipped) != 4 {
-		t.Fatalf("expected 4 skipped files, got %d", len(skipped))
+	if len(skipped) != 5 {
+		t.Fatalf("expected 5 skipped files, got %d", len(skipped))
 	}
 
 	if _, err := os.Stat(filepath.Join(target, "AGENTS.md")); err == nil {
@@ -688,8 +688,8 @@ func TestUpgradeDoesNotTouchSharedScripts(t *testing.T) {
 	if len(installed) != 0 {
 		t.Fatalf("expected 0 updated files, got %d", len(installed))
 	}
-	if len(skipped) != 4 {
-		t.Fatalf("expected 4 skipped files, got %d", len(skipped))
+	if len(skipped) != 5 {
+		t.Fatalf("expected 5 skipped files, got %d", len(skipped))
 	}
 
 	content, err := os.ReadFile(filepath.Join(target, "scripts", "sync-issues.sh"))
@@ -726,8 +726,8 @@ func TestUpgradeWithOptionsUpdatesSharedScriptOnceForMultipleAgents(t *testing.T
 	if installed[0].Path != syncPath {
 		t.Fatalf("expected %s to be updated, got %s", syncPath, installed[0].Path)
 	}
-	if len(skipped) != 8 {
-		t.Fatalf("expected eight identical agent files to be skipped, got %d", len(skipped))
+	if len(skipped) != 10 {
+		t.Fatalf("expected ten identical agent files to be skipped, got %d", len(skipped))
 	}
 
 	expected, err := templates.Read("files/sync-issues.sh")
@@ -767,8 +767,8 @@ func TestUpgradeWithOptionsCreatesMissingSharedScript(t *testing.T) {
 	if len(installed) != 1 || installed[0].Path != filepath.Join(target, sharedSyncIssuesPath) {
 		t.Fatalf("expected only the missing shared script to be installed, got %+v", installed)
 	}
-	if len(skipped) != 4 {
-		t.Fatalf("expected four identical agent files to be skipped, got %d", len(skipped))
+	if len(skipped) != 5 {
+		t.Fatalf("expected five identical agent files to be skipped, got %d", len(skipped))
 	}
 }
 
@@ -801,8 +801,8 @@ func TestUpgradeWithOptionsSupportsLegacyPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upgrade of legacy prompt should succeed: %v", err)
 	}
-	if len(installed) != 4 {
-		t.Fatalf("expected three skills and the shared script, got %d files", len(installed))
+	if len(installed) != 5 {
+		t.Fatalf("expected four skills and the shared script, got %d files", len(installed))
 	}
 	if _, err := os.Stat(filepath.Join(target, sharedSyncIssuesPath)); err != nil {
 		t.Fatalf("shared sync-issues.sh was not created: %v", err)

@@ -62,6 +62,7 @@ func FilesFor(agent Agent) ([]File, error) {
 			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".agents/skills/audit-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".agents/skills/refine-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".agents/skills/autonomous-batch/SKILL.md", Executable: false, Ignored: true},
+			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".agents/skills/project-docs/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false},
 		}, nil
 	case OpenCode:
@@ -70,6 +71,7 @@ func FilesFor(agent Agent) ([]File, error) {
 			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".opencode/skill/audit-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".opencode/skill/refine-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".opencode/skill/autonomous-batch/SKILL.md", Executable: false, Ignored: true},
+			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".opencode/skill/project-docs/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false},
 		}, nil
 	case Codex:
@@ -78,6 +80,7 @@ func FilesFor(agent Agent) ([]File, error) {
 			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".agents/skills/audit-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".agents/skills/refine-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".agents/skills/autonomous-batch/SKILL.md", Executable: false, Ignored: true},
+			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".agents/skills/project-docs/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false},
 		}, nil
 	case Claude:
@@ -86,6 +89,7 @@ func FilesFor(agent Agent) ([]File, error) {
 			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".claude/skills/audit-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".claude/skills/refine-issues/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".claude/skills/autonomous-batch/SKILL.md", Executable: false, Ignored: true},
+			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".claude/skills/project-docs/SKILL.md", Executable: false, Ignored: true},
 			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false},
 		}, nil
 	default:

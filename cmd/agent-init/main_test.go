@@ -47,6 +47,7 @@ func TestRunUpgradeContinuesWhenCLISelfUpdateFails(t *testing.T) {
 		filepath.Join(target, ".agents", "skills", "audit-issues", "SKILL.md"),
 		filepath.Join(target, ".agents", "skills", "refine-issues", "SKILL.md"),
 		filepath.Join(target, ".agents", "skills", "autonomous-batch", "SKILL.md"),
+		filepath.Join(target, ".agents", "skills", "project-docs", "SKILL.md"),
 	} {
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("upgrade should install %s using current embedded templates: %v", path, err)
@@ -160,7 +161,7 @@ func TestRunInstallCommitsOnlyManagedFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 			files := runGit(t, target, "show", "--format=", "--name-only", "HEAD")
-			if files != ".gitignore\nscripts/sync-issues.sh" {
+			if files != ".gitignore\ndocs/README.md\nscripts/sync-issues.sh" {
 				t.Fatalf("unexpected committed files: %q", files)
 			}
 			assertDraftStaged(t, target)

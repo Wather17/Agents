@@ -66,7 +66,7 @@ Para a issue escolhida:
 5. Implemente somente o escopo da issue.
 6. Adicione testes para sucesso, erro e bordas relevantes.
 7. Execute os comandos de validação da issue e os padrões do projeto.
-8. Revise o diff e os secrets antes de commitar.
+8. Revise o diff e os secrets antes de commitar. Aplique o filtro de `project-docs` e inclua no mesmo PR a documentação pertinente.
 9. Faça commits pequenos e descritivos.
 10. Faça push e abra o PR para `main` contendo `Resolves #<numero>` quando ainda não houver um PR. Se estiver retomando, faça push para atualizar o PR existente.
 

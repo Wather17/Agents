@@ -1,6 +1,9 @@
 package templates
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestParseAgent(t *testing.T) {
 	tests := map[string]Agent{
@@ -30,8 +33,8 @@ func TestFilesForGemini(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(files) != 5 {
-		t.Fatalf("expected 5 files, got %d", len(files))
+	if len(files) != 6 {
+		t.Fatalf("expected 6 files, got %d", len(files))
 	}
 
 	if files[0].TargetPath != "GEMINI.md" || !files[0].Ignored || !files[0].Prompt {
@@ -50,8 +53,8 @@ func TestFilesForGemini(t *testing.T) {
 		t.Errorf("autonomous-batch SKILL.md should be ignored, got %+v", files[3])
 	}
 
-	if files[4].TargetPath != "scripts/sync-issues.sh" || files[4].Ignored {
-		t.Errorf("sync-issues.sh should not be ignored, got %+v", files[4])
+	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored {
+		t.Errorf("sync-issues.sh should not be ignored, got %+v", files[5])
 	}
 }
 
@@ -73,8 +76,8 @@ func TestFilesForOpenCode(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(files) != 5 {
-		t.Fatalf("expected 5 files, got %d", len(files))
+	if len(files) != 6 {
+		t.Fatalf("expected 6 files, got %d", len(files))
 	}
 
 	if files[0].TargetPath != "AGENTS.md" || !files[0].Ignored || !files[0].Prompt {
@@ -93,8 +96,8 @@ func TestFilesForOpenCode(t *testing.T) {
 		t.Errorf("autonomous-batch SKILL.md should be ignored, got %+v", files[3])
 	}
 
-	if files[4].TargetPath != "scripts/sync-issues.sh" || files[4].Ignored {
-		t.Errorf("sync-issues.sh should not be ignored, got %+v", files[4])
+	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored {
+		t.Errorf("sync-issues.sh should not be ignored, got %+v", files[5])
 	}
 
 	entries, err := IgnoredEntries(OpenCode)
@@ -128,8 +131,8 @@ func TestFilesForCodexAndClaude(t *testing.T) {
 		if err != nil {
 			t.Fatalf("FilesFor(%s) returned an error: %v", tt.agent, err)
 		}
-		if len(files) != 5 {
-			t.Fatalf("FilesFor(%s) returned %d files, want 5", tt.agent, len(files))
+		if len(files) != 6 {
+			t.Fatalf("FilesFor(%s) returned %d files, want 6", tt.agent, len(files))
 		}
 		if files[0].TargetPath != tt.prompt || !files[0].Prompt {
 			t.Errorf("unexpected prompt for %s: %+v", tt.agent, files[0])
@@ -192,6 +195,29 @@ func TestReadEmbeddedFiles(t *testing.T) {
 			if len(data) == 0 {
 				t.Errorf("embedded file %q is empty", file.SourcePath)
 			}
+		}
+	}
+}
+
+func TestProjectDocsMapping(t *testing.T) {
+	for agent, path := range map[Agent]string{
+		Antigravity: ".agents/skills/project-docs/SKILL.md",
+		Codex:       ".agents/skills/project-docs/SKILL.md",
+		OpenCode:    ".opencode/skill/project-docs/SKILL.md",
+		Claude:      ".claude/skills/project-docs/SKILL.md",
+	} {
+		files, err := FilesFor(agent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(files, func(file File) bool {
+			return file.TargetPath == path && file.SourcePath == "files/skills/project-docs/SKILL.md" && file.Ignored
+		}) {
+			t.Errorf("%s missing platform skill %s", agent, path)
+		}
+		rules, err := IgnoredEntries(agent)
+		if err != nil || !slices.Contains(rules, "/"+path) {
+			t.Errorf("%s missing scoped ignore for %s: %v", agent, path, err)
 		}
 	}
 }

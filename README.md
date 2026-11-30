@@ -42,14 +42,14 @@ Por padrão, o template `antigravity` é usado. `gemini` continua aceito como al
 - `GEMINI.md`, `AGENTS.md` ou `CLAUDE.md` — prompt de persona e workflow
 - Skills com frontmatter no formato `<nome>/SKILL.md`
   - antigravity/gemini e codex: `.agents/skills/<nome>/SKILL.md`
-  - opencode: `.opencode/skill/<nome>/SKILL.md` para as mesmas três skills (descoberta nativa pelo opencode)
+  - opencode: `.opencode/skill/<nome>/SKILL.md` para as mesmas quatro skills (descoberta nativa pelo opencode)
   - claude: `.claude/skills/<nome>/SKILL.md`
 - `scripts/sync-issues.sh` — script de sincronização de issues do GitHub
 - `.agent-init.json` — manifesto local com schema versionado que registra os agentes instalados
 - Atualiza o `.gitignore` para ignorar arquivos locais do agente e as issues sincronizadas
 - Cria um commit com Conventional Commit
 
-As três skills cobrem o ciclo completo: `refine-issues` (entrevista interativa), `audit-issues` (auditoria autônoma de QA) e `autonomous-batch` (execução da fila).
+O CLI distribui `refine-issues` para especificar tarefas, `audit-issues` para buscar problemas, `autonomous-batch` para executar a fila e `project-docs` para registrar informações verificadas junto ao código.
 
 ### O que é commitado
 
@@ -57,6 +57,7 @@ O commit gerado pelo CLI inclui:
 
 - `.gitignore`
 - `scripts/sync-issues.sh`
+- `docs/README.md`, quando criado pela própria instalação
 
 ### O que fica ignorado
 
@@ -70,6 +71,12 @@ Os arquivos abaixo são instalados localmente, mas adicionados ao `.gitignore` p
 As novas regras são relativas ao diretório do `.gitignore` da instalação. Para revisar uma instalação antiga, use `git check-ignore -v -- subdir/AGENTS.md` para localizar a regra que afeta um caminho. Se ela for do Agents e o alcance amplo for indesejado, acrescente a barra inicial à regra, por exemplo `/AGENTS.md` ou `/issues/`. O CLI preserva as regras existentes.
 
 O `upgrade` remove automaticamente arquivos legados de versões anteriores, incluindo os flats `.agents/skills/*.md`, o agente `agents/issue-architect.md` e `.opencode/agent/issue-architect.md`.
+
+### Documentação do projeto
+
+Quando `docs/` está ausente, a instalação cria um índice em `docs/README.md`, respeitando as regras de Git ignore do projeto. Use `--no-commit` para criar o índice sem commit automático. Reinstalações, instalações de outro agente e `--force` preservam a pasta existente.
+
+Em projetos já configurados, `agent-init upgrade` entrega a skill `project-docs`. Ao implementar uma mudança, use a skill para registrar exemplos que possam ser executados, decisões e casos de borda confirmados. A skill reaproveita a página da área e acompanha a implementação no mesmo PR.
 
 ### Templates disponíveis
 
