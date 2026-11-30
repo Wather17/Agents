@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wather17/Agents/agent-init/internal/templates"
+	"github.com/Wather17/Agents/internal/templates"
 )
 
 func TestRunUpgradeContinuesWhenCLISelfUpdateFails(t *testing.T) {

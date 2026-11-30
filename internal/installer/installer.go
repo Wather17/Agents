@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Wather17/Agents/agent-init/internal/templates"
+	"github.com/Wather17/Agents/internal/templates"
 )
 
 // Options controls how files are installed.

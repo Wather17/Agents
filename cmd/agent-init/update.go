@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	packagePath       = "github.com/Wather17/Agents/agent-init"
+	packagePath       = "github.com/Wather17/Agents/cmd/agent-init"
 	releaseRepository = "Wather17/Agents"
 	checksumAsset     = "checksums.txt"
 	skipSelfUpdateEnv = "AGENT_INIT_SKIP_SELF_UPDATE"
