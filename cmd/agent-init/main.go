@@ -21,7 +21,7 @@ func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "update":
-			if err := selfUpdate(); err != nil {
+			if _, err := selfUpdate(installedVersion()); err != nil {
 				fmt.Fprintf(os.Stderr, "error: %v\n", err)
 				os.Exit(1)
 			}
@@ -56,21 +56,28 @@ func runUpgradeCommand() error {
 	var pathFlag = flag.String("path", ".", "Target repository path")
 	var noCommit = flag.Bool("no-commit", false, "Skip creating a git commit")
 	var forceShared = flag.Bool("force-shared", false, "Overwrite shared files such as scripts/sync-issues.sh")
-	flag.CommandLine.Parse(os.Args[2:])
+	noSelfUpdate := flag.Bool("no-self-update", false, "Apply templates using the installed executable")
+	if err := flag.CommandLine.Parse(os.Args[2:]); err != nil {
+		return err
+	}
 
 	absPath, err := filepath.Abs(*pathFlag)
 	if err != nil {
 		return fmt.Errorf("resolving target path: %w", err)
 	}
 
-	if os.Getenv(skipSelfUpdateEnv) != "1" {
-		if err := updateCLI(); err != nil {
+	version := installedVersion()
+	if !*noSelfUpdate && os.Getenv(skipSelfUpdateEnv) != "1" {
+		if version == "dev" {
+			fmt.Println("Skipping CLI self-update for a development build.")
+		} else if replaced, err := updateCLI(version); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: %v; continuing with current embedded templates\n", err)
-		} else {
+		} else if replaced {
 			return relaunchUpgrade()
 		}
 	}
 
+	fmt.Printf("Applying templates with agent-init %s.\n", version)
 	installed, skipped, err := installer.UpgradeWithOptions(absPath, installer.UpgradeOptions{
 		IncludeShared: *forceShared,
 	})

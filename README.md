@@ -21,7 +21,9 @@ O novo caminho de instalação fica disponível a partir da primeira release com
 agent-init update
 ```
 
-O comando baixa o binário da última GitHub Release correspondente ao sistema operacional e à arquitetura atual, valida o `checksums.txt` e substitui o executável instalado. Em Linux/WSL, a substituição é atômica.
+O comando compara a versão instalada com a última release estável do GitHub. Quando há uma versão mais nova, baixa os artefatos da tag consultada, valida o SHA-256 e substitui o executável. Em Linux/WSL, a substituição é atômica. Um build local identificado como `dev` pode adotar a release estável com `agent-init update`.
+
+O comando `agent-init version` exibe a versão do build de release ou a versão do módulo registrada pelo Go. Builds locais sem versão identificável exibem `dev`.
 
 Como alternativa manual ou bootstrap:
 
@@ -111,7 +113,8 @@ Codex e OpenCode compartilham um `AGENTS.md` independente do host, mas mantêm s
 |---------------------|-----------------------------------------------|
 | `agent-init`        | Instala o template padrão no repo atual       |
 | `agent-init update` | Atualiza o CLI para a última versão           |
-| `agent-init upgrade`| Atualiza os prompts já instalados no repo atual |
+| `agent-init upgrade`| Verifica a versão do CLI e aplica os templates aos agentes instalados |
+| `agent-init upgrade --no-self-update` | Aplica os templates do executável instalado |
 | `agent-init version`| Exibe a versão e os metadados do build        |
 
 ### `agent-init upgrade`
@@ -123,7 +126,7 @@ agent-init upgrade
 ```
 
 O que ele faz:
-- Tenta atualizar o CLI pela última GitHub Release e reexecuta o comando usando o binário atualizado
+- Consulta a release estável quando a versão instalada é identificável. Quando há troca, relança o CLI uma vez para aplicar os templates.
 - Atualiza os prompts e arquivos auxiliares já existentes no repo
 - Instala as skills ausentes dos agentes registrados em `.agent-init.json` quando o prompt correspondente existe
 - Não instala um novo template de agente (`GEMINI.md`, `AGENTS.md` ou `CLAUDE.md`)
@@ -140,7 +143,7 @@ Essa opção atualiza o sincronizador mesmo quando ele foi customizado, mas mant
 
 Na primeira atualização sem manifesto, o CLI migra `GEMINI.md` como `antigravity` e `AGENTS.md` como `opencode` quando o conteúdo corresponde a um template reconhecido. Se a origem do prompt for ambígua, o CLI informa o caminho e preserva o arquivo. Para adotar um prompt customizado, guarde uma cópia e execute `agent-init --agent <agente> --force` quando quiser substituir os arquivos pelo template do Agents.
 
-Se a atualização automática do CLI falhar, o comando exibe um aviso e continua usando os templates embutidos na versão em execução.
+Se a consulta ou a atualização do CLI falhar, o comando avisa e aplica os templates do executável instalado. Builds `dev` aplicam diretamente os templates locais. Use `agent-init upgrade --no-self-update` para aplicar os templates sem consulta ao GitHub. A saída do upgrade informa a versão usada.
 
 ## Releases
 
