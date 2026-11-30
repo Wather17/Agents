@@ -131,6 +131,9 @@ func printResults(installed, skipped []installer.Result) {
 			status = " (ignored by git)"
 		}
 		fmt.Printf("  - %s%s\n", r.Path, status)
+		if r.BackupPath != "" {
+			fmt.Printf("    Backed up previous prompt to %s\n", r.BackupPath)
+		}
 	}
 
 	if len(skipped) > 0 {

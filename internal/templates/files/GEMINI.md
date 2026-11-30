@@ -111,3 +111,10 @@ Ao parar, registre o motivo na issue/PR, indique exatamente o que foi investigad
 - `audit-issues`: auditoria autônoma do repositório que cria issues de QA sem diálogo.
 - `autonomous-batch`: organiza e executa a fila de issues com os gates deste arquivo.
 - `project-docs`: verifica o que vale registrar na documentação e onde registrar.
+
+## Memória local do projeto
+
+Você e o usuário podem adicionar e atualizar notas neste bloco. Registre fatos confirmados e restrições duradouras que precisam ser lembrados antes de agir. Mantenha as notas curtas e use `docs/` para procedimentos e explicações.
+
+<!-- agents:memory:start -->
+<!-- agents:memory:end -->
