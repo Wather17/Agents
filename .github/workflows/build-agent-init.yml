@@ -1,0 +1,84 @@
+name: Build and validate agent-init artifacts
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to embed in the binaries
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache-dependency-path: go.mod
+
+      - name: Run Unit Tests and Race Detector
+        run: go test -v -race ./...
+
+      - name: Validate Workflow Scripts
+        run: |
+          bash -n scripts/sync-issues.sh
+          bash -n internal/templates/files/sync-issues.sh
+          bash -n internal/templates/sync-issues_test.sh
+          bash -n .github/scripts/build-release.sh
+          bash -n .github/scripts/smoke-release.sh
+          bash internal/templates/sync-issues_test.sh
+          test -x scripts/sync-issues.sh
+
+      - name: Build and verify release files
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash .github/scripts/build-release.sh dist "$RELEASE_VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-init-release
+          path: dist/
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke test on ${{ matrix.platform.runner }}
+    needs: build
+    strategy:
+      matrix:
+        platform:
+          - runner: ubuntu-latest
+            asset: agent-init-linux-amd64
+          - runner: windows-latest
+            asset: agent-init-windows-amd64.exe
+    runs-on: ${{ matrix.platform.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-init-release
+          path: dist/
+
+      - name: Verify downloaded binary
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_ASSET: ${{ matrix.platform.asset }}
+        run: bash .github/scripts/smoke-release.sh dist "$RELEASE_ASSET" "$RELEASE_VERSION"
+
+      - uses: actions/setup-go@v5
+        if: runner.os == 'Windows'
+        with:
+          go-version: '1.23.x'
+          cache-dependency-path: go.mod
+
+      - name: Probe Windows replacement of a running executable
+        if: runner.os == 'Windows'
+        run: go test -count=1 -v ./cmd/agent-init -run "^TestReplaceExecutableWhileRunning$"
