@@ -104,13 +104,13 @@ func TestFilesForOpenCode(t *testing.T) {
 
 	found := false
 	for _, entry := range entries {
-		if entry == "AGENTS.md" {
+		if entry == "/AGENTS.md" {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Errorf("expected AGENTS.md in ignored entries, got %v", entries)
+		t.Errorf("expected /AGENTS.md in ignored entries, got %v", entries)
 	}
 }
 
@@ -143,18 +143,18 @@ func TestFilesForCodexAndClaude(t *testing.T) {
 func TestIgnoredEntriesIncludeSkillAndAgent(t *testing.T) {
 	expectedByAgent := map[Agent][]string{
 		Gemini: {
-			"GEMINI.md",
-			".agents/skills/audit-issues/SKILL.md",
-			".agents/skills/refine-issues/SKILL.md",
-			".agents/skills/autonomous-batch/SKILL.md",
-			"issues/",
+			"/GEMINI.md",
+			"/.agents/skills/audit-issues/SKILL.md",
+			"/.agents/skills/refine-issues/SKILL.md",
+			"/.agents/skills/autonomous-batch/SKILL.md",
+			"/issues/",
 		},
 		OpenCode: {
-			"AGENTS.md",
-			".opencode/skill/audit-issues/SKILL.md",
-			".opencode/skill/refine-issues/SKILL.md",
-			".opencode/skill/autonomous-batch/SKILL.md",
-			"issues/",
+			"/AGENTS.md",
+			"/.opencode/skill/audit-issues/SKILL.md",
+			"/.opencode/skill/refine-issues/SKILL.md",
+			"/.opencode/skill/autonomous-batch/SKILL.md",
+			"/issues/",
 		},
 	}
 
