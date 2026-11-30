@@ -163,7 +163,7 @@ func commitIfNeeded(absPath string, installed []installer.Result) error {
 		relFiles[i] = rel
 	}
 
-	hasChanges, err := git.HasChanges(absPath)
+	hasChanges, err := git.HasChanges(absPath, relFiles)
 	if err != nil {
 		return err
 	}

@@ -22,9 +22,12 @@ func IsRepository(path string) bool {
 	return filepath.IsAbs(gitDir) || filepath.IsLocal(gitDir)
 }
 
-// HasChanges returns true if the repository at path has uncommitted changes.
-func HasChanges(path string) (bool, error) {
-	cmd := exec.Command("git", "status", "--porcelain")
+// HasChanges returns true if any of the given paths has uncommitted changes.
+func HasChanges(path string, files []string) (bool, error) {
+	if len(files) == 0 {
+		return false, nil
+	}
+	cmd := exec.Command("git", append([]string{"--literal-pathspecs", "status", "--porcelain", "--untracked-files=all", "--"}, files...)...)
 	cmd.Dir = path
 	out, err := cmd.Output()
 	if err != nil {
@@ -35,11 +38,14 @@ func HasChanges(path string) (bool, error) {
 
 // Commit creates a commit with the given files using a Conventional Commit message.
 func Commit(path string, files []string, message string) error {
+	if len(files) == 0 {
+		return nil
+	}
 	if message == "" {
 		message = "chore(agent-init): add agent configuration and issue sync script"
 	}
 
-	cmd := exec.Command("git", append([]string{"add", "--"}, files...)...)
+	cmd := exec.Command("git", append([]string{"--literal-pathspecs", "add", "--"}, files...)...)
 	cmd.Dir = path
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -47,7 +53,7 @@ func Commit(path string, files []string, message string) error {
 		return fmt.Errorf("git add failed: %w", err)
 	}
 
-	cmd = exec.Command("git", "commit", "-m", message)
+	cmd = exec.Command("git", append([]string{"--literal-pathspecs", "commit", "--only", "-m", message, "--"}, files...)...)
 	cmd.Dir = path
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
