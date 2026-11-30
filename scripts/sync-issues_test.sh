@@ -53,10 +53,21 @@ run_success_case() {
   assert_file_contains "$target/issues/42-first-issue.md" $'line two\twith tab'
   assert_file_contains "$target/issues/42-first-issue.md" '### Comentário por @alice:'
   assert_file_contains "$target/issues/42-first-issue.md" 'comentário 2'
+
+  local no_labels="$target/issues/8-sem-rtulosna-pauta.md"
+  local no_body="$target/issues/9-sem-descrio.md"
+  [[ -f "$no_labels" && -f "$no_body" ]] \
+    || fail "$name did not create the issues with empty fields"
+  diff -u <(printf '%s\n' $'# Issue #8: Sem rótulos\tna pauta' '' \
+    '## Descrição' 'Critério de aceite' 'segunda linha' '') "$no_labels"
+  diff -u <(printf '%s\n' '# Issue #9: Sem descrição' '**Labels**: bug' '' \
+    '## Descrição' '' '' '## Discussão' '### Comentário por @alice:' \
+    $'comentário\tcom tab') "$no_body"
 }
 
 run_failure_case() {
-  local target="$test_path/failure"
+  local mode="$1"
+  local target="$test_path/$mode"
   local log="$target/gh.log"
 
   mkdir -p -- "$target/issues"
@@ -64,12 +75,12 @@ run_failure_case() {
 
   if (
     cd -- "$target"
-      GH_MODE=failure \
+      GH_MODE="$mode" \
       GH_CALL_LOG="$log" \
       PATH="$root_dir/scripts/testdata:$PATH" \
       bash "$script_path"
   ); then
-    fail 'a failed GitHub query returned success'
+    fail "$mode response returned success"
   fi
 
   assert_file_contains "$target/issues/existing.md" 'existing cache'
@@ -103,7 +114,8 @@ cmp -s "$script_path" "$template_path" \
 
 run_success_case "$script_path" root
 run_success_case "$template_path" template
-run_failure_case
+run_failure_case failure
+run_failure_case malformed
 run_empty_case
 
 printf 'PASS: sync-issues.sh aggregation and cache safety checks\n'
