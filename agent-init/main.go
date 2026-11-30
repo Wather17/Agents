@@ -85,6 +85,9 @@ func runUpgradeCommand() error {
 		return nil
 	}
 
+	if len(installed) == 0 && len(skipped) == 0 {
+		return nil
+	}
 	return commitIfNeeded(absPath, append(installed, skipped...))
 }
 

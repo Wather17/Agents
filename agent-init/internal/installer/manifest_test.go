@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -52,9 +53,8 @@ func TestInstallRejectsInvalidManifestBeforeWritingTemplates(t *testing.T) {
 func TestUpgradeMigratesLegacyPrompts(t *testing.T) {
 	target := t.TempDir()
 	for _, name := range []string{"GEMINI.md", "AGENTS.md"} {
-		if err := os.WriteFile(filepath.Join(target, name), []byte("legacy"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		legacy := bytes.ReplaceAll(readLegacyFixture(t, name), []byte("\n"), []byte("\r\n"))
+		writeUpgradeFixture(t, target, name, legacy)
 	}
 	if _, _, err := Upgrade(target); err != nil {
 		t.Fatal(err)

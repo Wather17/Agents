@@ -123,7 +123,7 @@ agent-init upgrade --force-shared
 
 Essa opção atualiza o sincronizador mesmo quando ele foi customizado, mas mantém o comportamento de `upgrade` para prompts e skills. O comando `agent-init --force` continua sobrescrevendo todos os arquivos do agente selecionado.
 
-Na primeira atualização de uma instalação antiga sem manifesto, `GEMINI.md` é migrado como `antigravity` e `AGENTS.md` como `opencode`, preservando a interpretação das versões anteriores.
+Na primeira atualização sem manifesto, o CLI migra `GEMINI.md` como `antigravity` e `AGENTS.md` como `opencode` quando o conteúdo corresponde a um template reconhecido. Se a origem do prompt for ambígua, o CLI informa o caminho e preserva o arquivo. Para adotar um prompt customizado, guarde uma cópia e execute `agent-init --agent <agente> --force` quando quiser substituir os arquivos pelo template do Agents.
 
 Se a atualização automática do CLI falhar, o comando exibe um aviso e continua usando os templates embutidos na versão em execução.
 
