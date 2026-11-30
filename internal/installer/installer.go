@@ -100,6 +100,14 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		}
 	}
 
+	index, created, err := bootstrapDocs(opts.TargetPath)
+	if err != nil {
+		return installed, skipped, fmt.Errorf("initializing project documentation: %w", err)
+	}
+	if created {
+		installed = append(installed, Result{Path: index})
+	}
+
 	return installed, skipped, nil
 }
 
