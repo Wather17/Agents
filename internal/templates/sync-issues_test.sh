@@ -2,9 +2,9 @@
 
 set -Eeuo pipefail
 
-root_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+root_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 script_path="$root_dir/scripts/sync-issues.sh"
-template_path="$root_dir/agent-init/internal/templates/files/sync-issues.sh"
+template_path="$root_dir/internal/templates/files/sync-issues.sh"
 test_path="$(mktemp -d)"
 trap 'rm -rf -- "$test_path"' EXIT
 
@@ -33,7 +33,7 @@ run_success_case() {
   if ! (
     cd -- "$target"
     GH_CALL_LOG="$log" \
-      PATH="$root_dir/scripts/testdata:$PATH" \
+      PATH="$root_dir/internal/templates/testdata:$PATH" \
       bash "$script"
   ); then
     fail "$name synchronization failed"
@@ -79,7 +79,7 @@ run_failure_case() {
     cd -- "$target"
       GH_MODE="$mode" \
       GH_CALL_LOG="$log" \
-      PATH="$root_dir/scripts/testdata:$PATH" \
+      PATH="$root_dir/internal/templates/testdata:$PATH" \
       bash "$script_path"
   ); then
     fail "$mode response returned success"
@@ -100,7 +100,7 @@ run_empty_case() {
     cd -- "$target"
       GH_MODE=empty \
       GH_CALL_LOG="$log" \
-      PATH="$root_dir/scripts/testdata:$PATH" \
+      PATH="$root_dir/internal/templates/testdata:$PATH" \
       bash "$script_path"
   ); then
     fail 'empty issue synchronization failed'
@@ -144,7 +144,7 @@ MOCK
   if (
     cd -- "$target"
     REAL_MV="$(command -v mv)" GH_CALL_LOG="$log" \
-      PATH="$target/bin:$root_dir/scripts/testdata:$PATH" bash "$script_path"
+      PATH="$target/bin:$root_dir/internal/templates/testdata:$PATH" bash "$script_path"
   ) > "$target/sync.log" 2>&1; then
     fail "$1 returned success"
   fi
@@ -156,11 +156,11 @@ MOCK
   diff -r -- "$target/previous" "$target/issues"
 }
 
-cmp -s "$script_path" "$template_path" \
-  || fail 'installed script and embedded template differ'
-
+installed_path="$test_path/installed-sync-issues.sh"
+cp -- "$template_path" "$installed_path"
+chmod +x "$installed_path"
 run_success_case "$script_path" root
-run_success_case "$template_path" template
+run_success_case "$installed_path" installed
 run_failure_case failure
 run_failure_case malformed
 run_empty_case

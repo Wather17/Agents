@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Wather17/Agents/agent-init/internal/git"
-	"github.com/Wather17/Agents/agent-init/internal/installer"
-	"github.com/Wather17/Agents/agent-init/internal/templates"
+	"github.com/Wather17/Agents/internal/git"
+	"github.com/Wather17/Agents/internal/installer"
+	"github.com/Wather17/Agents/internal/templates"
 )
 
 var (

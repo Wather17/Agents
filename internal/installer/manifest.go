@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/Wather17/Agents/agent-init/internal/templates"
+	"github.com/Wather17/Agents/internal/templates"
 )
 
 const (

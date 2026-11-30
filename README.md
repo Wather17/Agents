@@ -1,92 +1,232 @@
 # Agents
 
-Workflow e tooling para agentes de IA em projetos de software.
+O Agents reúne prompts, skills e o CLI `agent-init`, que instala a configuração dos agentes e o sincronizador de issues do GitHub em outros projetos.
 
-Este repositório contém prompts, scripts e o CLI **`agent-init`**, usados para padronizar a forma como agentes de IA interagem com seus repositórios.
+## Requisitos
 
----
+- [Go](https://go.dev/doc/install) instalado (1.23+) para a instalação inicial via `go install`
+- [GitHub CLI (gh)](https://cli.github.com/) instalado e autenticado para atualizar o CLI e usar o script `scripts/sync-issues.sh`
 
-## agent-init
-
-`agent-init` é um CLI escrito em Go que instala configurações de agentes de IA e o script de sincronização de issues do GitHub em qualquer repositório.
-
-### Instalação
+## Instalação
 
 ```bash
-go install github.com/Wather17/Agents/agent-init@latest
+go install github.com/Wather17/Agents/cmd/agent-init@latest
 ```
 
-O binário será instalado em `$GOPATH/bin`. Certifique-se de que esse diretório esteja no seu `PATH`.
+O novo caminho de instalação fica disponível a partir da primeira release com tag `vX.Y.Z` na raiz. Em um checkout do repositório, instale com `go install ./cmd/agent-init`. O Go grava o executável em `$GOBIN` ou, por padrão, em `$GOPATH/bin`.
 
-### Comandos principais
+## Atualizando
 
-| Comando | Descrição |
-|---------|-----------|
-| `agent-init` | Instala o template padrão do Antigravity (`GEMINI.md`) |
-| `agent-init --agent opencode` | Instala o template do OpenCode (`AGENTS.md`) |
-| `agent-init --agent codex` | Instala o template do Codex (`AGENTS.md`) |
-| `agent-init --agent claude` | Instala o template do Claude Code (`CLAUDE.md`) |
-| `agent-init update` | Atualiza o CLI para a última versão |
-| `agent-init upgrade` | Atualiza os prompts já instalados no repositório atual |
-| `agent-init version` | Exibe a versão e os metadados do build |
+```bash
+agent-init update
+```
 
-Para mais detalhes, veja o [README completo do agent-init](agent-init/README.md).
+O comando baixa o binário da última GitHub Release correspondente ao sistema operacional e à arquitetura atual, valida o `checksums.txt` e substitui o executável instalado. Em Linux/WSL, a substituição é atômica.
 
----
+Como alternativa manual ou bootstrap:
 
-## Templates suportados
+```bash
+go install github.com/Wather17/Agents/cmd/agent-init@latest
+```
 
-| Template | Arquivo instalado | Convenção |
-|----------|-------------------|-----------|
+## Uso
+
+Dentro do repositório que você quer configurar, execute:
+
+```bash
+agent-init
+```
+
+Por padrão, o template `antigravity` é usado. `gemini` continua aceito como alias compatível. O comando instala:
+
+- `GEMINI.md`, `AGENTS.md` ou `CLAUDE.md` — prompt de persona e workflow
+- Skills com frontmatter no formato `<nome>/SKILL.md`
+  - antigravity/gemini e codex: `.agents/skills/<nome>/SKILL.md`
+  - opencode: `.opencode/skill/<nome>/SKILL.md` para as mesmas três skills (descoberta nativa pelo opencode)
+  - claude: `.claude/skills/<nome>/SKILL.md`
+- `scripts/sync-issues.sh` — script de sincronização de issues do GitHub
+- `.agent-init.json` — manifesto local com schema versionado que registra os agentes instalados
+- Atualiza o `.gitignore` para ignorar arquivos locais do agente e as issues sincronizadas
+- Cria um commit com Conventional Commit
+
+As três skills cobrem o ciclo completo: `refine-issues` (entrevista interativa), `audit-issues` (auditoria autônoma de QA) e `autonomous-batch` (execução da fila).
+
+### O que é commitado
+
+O commit gerado pelo CLI inclui:
+
+- `.gitignore`
+- `scripts/sync-issues.sh`
+
+### O que fica ignorado
+
+Os arquivos abaixo são instalados localmente, mas adicionados ao `.gitignore` para manter o repositório limpo:
+
+- `GEMINI.md`, `AGENTS.md` ou `CLAUDE.md`
+- Skills (`<skills>/<nome>/SKILL.md` conforme o template)
+- `.agent-init.json`
+- `issues/`
+
+As novas regras são relativas ao diretório do `.gitignore` da instalação. Para revisar uma instalação antiga, use `git check-ignore -v -- subdir/AGENTS.md` para localizar a regra que afeta um caminho. Se ela for do Agents e o alcance amplo for indesejado, acrescente a barra inicial à regra, por exemplo `/AGENTS.md` ou `/issues/`. O CLI preserva as regras existentes.
+
+O `upgrade` remove automaticamente arquivos legados de versões anteriores, incluindo os flats `.agents/skills/*.md`, o agente `agents/issue-architect.md` e `.opencode/agent/issue-architect.md`.
+
+### Templates disponíveis
+
+| Template   | Arquivo instalado | Convenção    |
+|------------|-------------------|--------------|
 | `antigravity` | `GEMINI.md` | Antigravity |
-| `gemini` | `GEMINI.md` | Alias compatível de `antigravity` |
+| `gemini` | `GEMINI.md` | Alias de `antigravity` |
 | `opencode` | `AGENTS.md` | OpenCode |
 | `codex` | `AGENTS.md` | Codex |
 | `claude` | `CLAUDE.md` | Claude Code |
 
-Os prompts, as skills e o manifesto local `.agent-init.json` são adicionados ao `.gitignore` do repositório alvo para manter o histórico limpo. O script `scripts/sync-issues.sh` é versionado. Cada alvo recebe as skills no diretório em que são descobertas nativamente; Codex e OpenCode compartilham um `AGENTS.md` portável e podem coexistir.
+Codex e OpenCode compartilham um `AGENTS.md` independente do host, mas mantêm skills em seus diretórios nativos. Para instalar vários agentes no mesmo repositório, execute o comando uma vez para cada alvo; o manifesto e os arquivos compartilhados são atualizados de forma idempotente.
 
----
+## Flags
 
-## Estrutura do repositório
+| Flag          | Padrão    | Descrição                                      |
+|---------------|-----------|------------------------------------------------|
+| `--agent`     | `antigravity` | Template do agente a ser instalado          |
+| `--path`      | `.`       | Caminho do repositório alvo                    |
+| `--force`     | `false`   | Sobrescreve arquivos existentes                |
+| `--no-commit` | `false`   | Não cria o commit automaticamente              |
 
+## Comandos
+
+| Comando             | Descrição                                    |
+|---------------------|-----------------------------------------------|
+| `agent-init`        | Instala o template padrão no repo atual       |
+| `agent-init update` | Atualiza o CLI para a última versão           |
+| `agent-init upgrade`| Atualiza os prompts já instalados no repo atual |
+| `agent-init version`| Exibe a versão e os metadados do build        |
+
+### `agent-init upgrade`
+
+Use esse comando quando os templates de prompt (`GEMINI.md`, `AGENTS.md`) forem atualizados no repo `Agents` e você quiser propagar essas mudanças para seus projetos:
+
+```bash
+agent-init upgrade
 ```
+
+O que ele faz:
+- Tenta atualizar o CLI pela última GitHub Release e reexecuta o comando usando o binário atualizado
+- Atualiza os prompts e arquivos auxiliares já existentes no repo
+- Instala as skills ausentes dos agentes registrados em `.agent-init.json` quando o prompt correspondente existe
+- Não instala um novo template de agente (`GEMINI.md`, `AGENTS.md` ou `CLAUDE.md`)
+- Não sobrescreve `scripts/sync-issues.sh` por padrão, preservando customizações locais
+- Atualiza o `.gitignore` e cria um commit se for um repo git
+
+Para atualizar também o arquivo compartilhado `scripts/sync-issues.sh` em uma única operação, use:
+
+```bash
+agent-init upgrade --force-shared
+```
+
+Essa opção atualiza o sincronizador mesmo quando ele foi customizado, mas mantém o comportamento de `upgrade` para prompts e skills. O comando `agent-init --force` continua sobrescrevendo todos os arquivos do agente selecionado.
+
+Na primeira atualização sem manifesto, o CLI migra `GEMINI.md` como `antigravity` e `AGENTS.md` como `opencode` quando o conteúdo corresponde a um template reconhecido. Se a origem do prompt for ambígua, o CLI informa o caminho e preserva o arquivo. Para adotar um prompt customizado, guarde uma cópia e execute `agent-init --agent <agente> --force` quando quiser substituir os arquivos pelo template do Agents.
+
+Se a atualização automática do CLI falhar, o comando exibe um aviso e continua usando os templates embutidos na versão em execução.
+
+## Releases
+
+As releases do módulo raiz usam tags SemVer no formato `vMAJOR.MINOR.PATCH`, como `v1.2.3`. As versões anteriores continuam associadas às tags `agent-init/v*`.
+
+```bash
+git tag -a v1.2.3 -m "release: agent-init v1.2.3"
+git push origin v1.2.3
+```
+
+O workflow em `.github/workflows/release.yml` compila `./cmd/agent-init` para Linux AMD64, Linux ARM64 e Windows AMD64, publica uma GitHub Release e gera o `checksums.txt` usado pelo comando `update`.
+
+## Workflow Autônomo
+
+O arquivo de prompt e a skill `autonomous-batch` orientam a IA a:
+
+- Sincronizar e classificar as issues em worktree isolado, preservando o checkout de origem.
+- Priorizar issues prontas por dependências, prioridade, risco e escopo.
+- Executar uma issue por vez, mantendo branches, commits e PRs atômicos.
+- Fazer merge em `main` somente depois dos critérios de aceite, validação local e CI verde.
+- Bloquear issues incompletas sem interromper as demais do lote.
+- Continuar até não haver mais issues prontas.
+
+## Exemplos
+
+```bash
+# Instalar o template padrão (antigravity) no diretório atual
+agent-init
+
+# Instalar o template do OpenCode
+agent-init --agent opencode
+
+# Instalar Codex e Claude Code no mesmo repositório
+agent-init --agent codex
+agent-init --agent claude
+
+# Instalar em outro diretório
+agent-init --path /caminho/para/repo
+
+# Sobrescrever arquivos existentes
+agent-init --force
+
+# Instalar sem criar commit automaticamente
+agent-init --no-commit
+
+# Atualizar o CLI
+agent-init update
+
+# Exibir a versão instalada
+agent-init version
+
+# Atualizar os prompts instalados no repo atual
+agent-init upgrade
+
+# Atualizar prompts, skills e o sincronizador compartilhado
+agent-init upgrade --force-shared
+```
+
+## Repositórios que não são git
+
+Se o diretório alvo não for um repositório git, o CLI ainda instala os arquivos e atualiza o `.gitignore`, mas pula a etapa de commit. Use `--no-commit` para forçar esse comportamento mesmo em repositórios git.
+
+## Desenvolvimento
+
+```text
 Agents/
-├── .github/                    # CI e releases do agent-init
-│   ├── ISSUE_TEMPLATE/         # Templates de issues autossuficientes
-│   ├── PULL_REQUEST_TEMPLATE.md
-│   └── workflows/
-│       ├── ci.yml
-│       └── release.yml
-├── agent-init/              # Código-fonte do CLI
-│   ├── README.md            # Documentação completa do agent-init
-│   └── ...
-├── .agents/skills/          # Skills no formato <nome>/SKILL.md
-│   ├── refine-issues/SKILL.md
-│   ├── audit-issues/SKILL.md
-│   └── autonomous-batch/SKILL.md
-├── scripts/                 # Scripts de automação
-│   └── sync-issues.sh       # Sincroniza issues abertas do GitHub
-├── GEMINI.md                # Prompt principal de persona e workflow
-└── README.md                # Este arquivo
+├── cmd/agent-init/            # CLI e testes
+├── internal/
+│   ├── git/                   # Operações Git
+│   ├── installer/             # Instalação e upgrade
+│   └── templates/
+│       ├── files/             # Prompts, skills e sincronizador embarcados
+│       └── sync-issues_test.sh
+├── .agents/skills/            # Skills usadas pelo próprio Agents
+├── .github/workflows/         # CI e release
+├── scripts/sync-issues.sh     # Entrada local do sincronizador
+├── GEMINI.md
+└── go.mod
 ```
 
----
+Execute as verificações a partir da raiz.
 
-## Workflow
+```bash
+go test -race ./...
+go vet ./...
+go build ./cmd/agent-init
+bash -n scripts/sync-issues.sh
+bash -n internal/templates/sync-issues_test.sh
+bash internal/templates/sync-issues_test.sh
+```
 
-O workflow definido nos prompts segue um ciclo contínuo de lotes com PRs atômicos:
+O sincronizador deste repositório chama a implementação de `internal/templates/files/sync-issues.sh`. O CLI instala uma cópia completa nos projetos que configura.
 
-1. **Sincronizar** issues abertas com `scripts/sync-issues.sh`
-2. **Escolher** uma issue da pasta `issues/`
-3. **Criar** uma branch `issue/<numero>-<slug>`
-4. **Desenvolver** e commitar com Conventional Commits
-5. **Abrir** um Pull Request para `main`
-6. **Fazer merge** e limpar o ambiente
+## Adicionando novos templates
 
----
+Para adicionar um novo template de agente:
 
-## Mais informações
-
-- Documentação completa do CLI: [`agent-init/README.md`](agent-init/README.md)
-- Prompt principal: [`GEMINI.md`](GEMINI.md)
+1. Adicione o arquivo de prompt em `internal/templates/files/` (ex: `CLAUDE.md`).
+2. Declare o novo agente em `internal/templates/templates.go`.
+3. Declare os arquivos em `FilesFor()` e marque os caminhos locais com `Ignored`.
+4. Adicione testes em `internal/templates/templates_test.go` e `internal/installer/installer_test.go`.
+5. Atualize este README com o novo template.

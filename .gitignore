@@ -1,2 +1,6 @@
 # Arquivos temporários do fluxo de IA
 issues/
+
+# Artefatos de build
+/agent-init
+/dist/
