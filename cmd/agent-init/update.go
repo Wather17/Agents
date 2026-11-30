@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 const (
@@ -19,44 +22,103 @@ const (
 	skipSelfUpdateEnv = "AGENT_INIT_SKIP_SELF_UPDATE"
 )
 
-func selfUpdate() error {
-	asset, err := releaseAssetName()
+type releaseMetadata struct {
+	Tag          string `json:"tagName"`
+	IsDraft      *bool  `json:"isDraft"`
+	IsPrerelease *bool  `json:"isPrerelease"`
+}
+
+func selfUpdate(installed string) (bool, error) {
+	target, err := currentExecutablePath()
 	if err != nil {
-		return err
+		return false, err
+	}
+	return updateExecutable(target, installed)
+}
+
+// updateExecutable reports whether a verified release replaced the target.
+func updateExecutable(target, installed string) (bool, error) {
+	var installedSemver string
+	if installed != "dev" {
+		var err error
+		installedSemver, err = comparableVersion(installed)
+		if err != nil {
+			return false, fmt.Errorf("reading installed version: %w", err)
+		}
+	}
+	release, err := latestStableRelease()
+	if err != nil {
+		return false, err
+	}
+	releaseVersion, err := comparableVersion(release.Tag)
+	if err != nil {
+		return false, fmt.Errorf("reading stable release tag: %w", err)
+	}
+	if *release.IsDraft || *release.IsPrerelease || semver.Prerelease(releaseVersion) != "" {
+		return false, fmt.Errorf("GitHub returned an unpublished or prerelease version: %q", release.Tag)
+	}
+	if installedSemver != "" && semver.Compare(releaseVersion, installedSemver) <= 0 {
+		fmt.Printf("agent-init %s is up to date (latest stable release: %s).\n", installed, release.Tag)
+		return false, nil
 	}
 
+	asset, err := releaseAssetName()
+	if err != nil {
+		return false, err
+	}
 	updateDir, err := os.MkdirTemp("", "agent-init-update-")
 	if err != nil {
-		return fmt.Errorf("creating update directory: %w", err)
+		return false, fmt.Errorf("creating update directory: %w", err)
 	}
 	defer os.RemoveAll(updateDir)
 
-	fmt.Printf("Updating %s from the latest release...\n", packagePath)
-	if err := downloadReleaseAssets(updateDir, asset); err != nil {
-		return err
+	fmt.Printf("Updating %s from release %s...\n", packagePath, release.Tag)
+	if err := downloadReleaseAssets(updateDir, asset, release.Tag); err != nil {
+		return false, err
 	}
-
 	assetPath := filepath.Join(updateDir, asset)
 	checksumPath := filepath.Join(updateDir, checksumAsset)
 	if err := verifyChecksum(assetPath, checksumPath, asset); err != nil {
-		return err
-	}
-
-	target, err := currentExecutablePath()
-	if err != nil {
-		return err
+		return false, err
 	}
 	if err := replaceExecutable(assetPath, target); err != nil {
-		return err
+		return false, err
 	}
-
 	fmt.Printf("Update complete: %s\n", target)
-	return nil
+	return true, nil
 }
 
-func downloadReleaseAssets(destination, asset string) error {
+func comparableVersion(raw string) (string, error) {
+	version := strings.TrimPrefix(raw, "agent-init/")
+	if !semver.IsValid(version) || semver.Canonical(version) != strings.TrimSuffix(version, semver.Build(version)) {
+		return "", fmt.Errorf("invalid semantic version %q", raw)
+	}
+	return version, nil
+}
+
+func latestStableRelease() (releaseMetadata, error) {
 	cmd := exec.Command(
-		"gh", "release", "download",
+		"gh", "release", "view", "--repo", releaseRepository,
+		"--json", "tagName,isDraft,isPrerelease",
+	)
+	cmd.Stderr = os.Stderr
+	data, err := cmd.Output()
+	if err != nil {
+		return releaseMetadata{}, fmt.Errorf("querying latest stable release with gh: %w", err)
+	}
+	var release releaseMetadata
+	if err := json.Unmarshal(data, &release); err != nil {
+		return releaseMetadata{}, fmt.Errorf("decoding stable release metadata: %w", err)
+	}
+	if release.IsDraft == nil || release.IsPrerelease == nil {
+		return releaseMetadata{}, fmt.Errorf("incomplete stable release metadata from GitHub")
+	}
+	return release, nil
+}
+
+func downloadReleaseAssets(destination, asset, tag string) error {
+	cmd := exec.Command(
+		"gh", "release", "download", tag,
 		"--repo", releaseRepository,
 		"--pattern", asset,
 		"--pattern", checksumAsset,
@@ -66,7 +128,7 @@ func downloadReleaseAssets(destination, asset string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("downloading latest release with gh: %w", err)
+		return fmt.Errorf("downloading release %s with gh: %w", tag, err)
 	}
 	return nil
 }

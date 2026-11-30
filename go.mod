@@ -1,3 +1,5 @@
 module github.com/Wather17/Agents
 
-go 1.23
+go 1.23.0
+
+require golang.org/x/mod v0.25.0

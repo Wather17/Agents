@@ -23,17 +23,18 @@ func TestRunUpgradeContinuesWhenCLISelfUpdateFails(t *testing.T) {
 		t.Fatalf("failed to create existing prompt: %v", err)
 	}
 
-	originalUpdateCLI := updateCLI
+	originalUpdateCLI, originalVersion := updateCLI, Version
+	Version = "v0.5.0"
 	originalCommandLine := flag.CommandLine
 	originalArgs := os.Args
 	t.Cleanup(func() {
-		updateCLI = originalUpdateCLI
+		updateCLI, Version = originalUpdateCLI, originalVersion
 		flag.CommandLine = originalCommandLine
 		os.Args = originalArgs
 	})
 
-	updateCLI = func() error {
-		return errors.New("network unavailable")
+	updateCLI = func(string) (bool, error) {
+		return false, errors.New("network unavailable")
 	}
 	flag.CommandLine = flag.NewFlagSet("agent-init", flag.ContinueOnError)
 	flag.CommandLine.SetOutput(io.Discard)
@@ -58,12 +59,13 @@ func TestRunUpgradeContinuesWhenCLISelfUpdateFails(t *testing.T) {
 func TestRunUpgradeRelaunchesAfterSuccessfulSelfUpdate(t *testing.T) {
 	target := t.TempDir()
 
-	originalUpdateCLI := updateCLI
+	originalUpdateCLI, originalVersion := updateCLI, Version
+	Version = "v0.5.0"
 	originalRelaunchUpgrade := relaunchUpgrade
 	originalCommandLine := flag.CommandLine
 	originalArgs := os.Args
 	t.Cleanup(func() {
-		updateCLI = originalUpdateCLI
+		updateCLI, Version = originalUpdateCLI, originalVersion
 		relaunchUpgrade = originalRelaunchUpgrade
 		flag.CommandLine = originalCommandLine
 		os.Args = originalArgs
@@ -71,9 +73,9 @@ func TestRunUpgradeRelaunchesAfterSuccessfulSelfUpdate(t *testing.T) {
 
 	updated := false
 	relaunched := false
-	updateCLI = func() error {
+	updateCLI = func(string) (bool, error) {
 		updated = true
-		return nil
+		return true, nil
 	}
 	relaunchUpgrade = func() error {
 		relaunched = true
@@ -111,17 +113,18 @@ func TestRunUpgradeWithForceSharedUpdatesSharedScript(t *testing.T) {
 		t.Fatalf("failed to customize sync-issues.sh: %v", err)
 	}
 
-	originalUpdateCLI := updateCLI
+	originalUpdateCLI, originalVersion := updateCLI, Version
+	Version = "v0.5.0"
 	originalCommandLine := flag.CommandLine
 	originalArgs := os.Args
 	t.Cleanup(func() {
-		updateCLI = originalUpdateCLI
+		updateCLI, Version = originalUpdateCLI, originalVersion
 		flag.CommandLine = originalCommandLine
 		os.Args = originalArgs
 	})
 
-	updateCLI = func() error {
-		return errors.New("network unavailable")
+	updateCLI = func(string) (bool, error) {
+		return false, errors.New("network unavailable")
 	}
 	flag.CommandLine = flag.NewFlagSet("agent-init", flag.ContinueOnError)
 	flag.CommandLine.SetOutput(io.Discard)
