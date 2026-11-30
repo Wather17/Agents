@@ -30,7 +30,7 @@ func TestHasChanges(t *testing.T) {
 		t.Fatalf("failed to init git repo: %v", err)
 	}
 
-	changed, err := HasChanges(tmp)
+	changed, err := HasChanges(tmp, []string{"file.txt"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestHasChanges(t *testing.T) {
 		t.Fatalf("failed to create file: %v", err)
 	}
 
-	changed, err = HasChanges(tmp)
+	changed, err = HasChanges(tmp, []string{"file.txt"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

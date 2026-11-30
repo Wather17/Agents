@@ -5,7 +5,9 @@ import (
 	"flag"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Wather17/Agents/agent-init/internal/templates"
@@ -139,4 +141,113 @@ func TestRunUpgradeWithForceSharedUpdatesSharedScript(t *testing.T) {
 	if string(actual) != string(expected) {
 		t.Error("--force-shared should update sync-issues.sh to the template")
 	}
+}
+
+func TestRunInstallCommitsOnlyManagedFiles(t *testing.T) {
+	for _, withHead := range []bool{false, true} {
+		name := "initial commit"
+		if withHead {
+			name = "existing head"
+		}
+		t.Run(name, func(t *testing.T) {
+			target := newCLIRepository(t)
+			if withHead {
+				runGit(t, target, "commit", "--allow-empty", "-m", "initial")
+			}
+			stageDraft(t, target)
+
+			if err := runInstall("codex", target, false, false); err != nil {
+				t.Fatal(err)
+			}
+			files := runGit(t, target, "show", "--format=", "--name-only", "HEAD")
+			if files != ".gitignore\nscripts/sync-issues.sh" {
+				t.Fatalf("unexpected committed files: %q", files)
+			}
+			assertDraftStaged(t, target)
+
+			head := runGit(t, target, "rev-parse", "HEAD")
+			if err := os.WriteFile(filepath.Join(target, "scratch.txt"), []byte("scratch"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			status := runGit(t, target, "status", "--porcelain")
+			if err := runInstall("codex", target, false, false); err != nil {
+				t.Fatal(err)
+			}
+			if runGit(t, target, "rev-parse", "HEAD") != head || runGit(t, target, "status", "--porcelain") != status {
+				t.Fatal("reinstallation changed the commit or unrelated work")
+			}
+		})
+	}
+}
+
+func TestRunUpgradeCommitsOnlyManagedFiles(t *testing.T) {
+	target := newCLIRepository(t)
+	if err := runInstall("codex", target, false, false); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(target, "scripts", "sync-issues.sh")
+	if err := os.WriteFile(script, []byte("previous version"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, target, "add", "scripts/sync-issues.sh")
+	runGit(t, target, "commit", "-m", "previous script")
+	stageDraft(t, target)
+
+	t.Setenv(skipSelfUpdateEnv, "1")
+	originalArgs := os.Args
+	t.Cleanup(func() { os.Args = originalArgs })
+	os.Args = []string{"agent-init", "upgrade", "--path", target, "--force-shared"}
+	if err := runUpgradeCommand(); err != nil {
+		t.Fatal(err)
+	}
+	if files := runGit(t, target, "show", "--format=", "--name-only", "HEAD"); files != "scripts/sync-issues.sh" {
+		t.Fatalf("unexpected committed files: %q", files)
+	}
+	assertDraftStaged(t, target)
+}
+
+func newCLIRepository(t *testing.T) string {
+	t.Helper()
+	target := t.TempDir()
+	runGit(t, target, "init", "-q")
+	runGit(t, target, "config", "user.name", "Agent Init Test")
+	runGit(t, target, "config", "user.email", "agent-init@example.test")
+	runGit(t, target, "config", "commit.gpgsign", "false")
+	return target
+}
+
+func stageDraft(t *testing.T, target string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(target, "rascunho.txt"), []byte("staged draft"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, target, "add", "rascunho.txt")
+	if err := os.WriteFile(filepath.Join(target, "rascunho.txt"), []byte("working draft"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertDraftStaged(t *testing.T, target string) {
+	t.Helper()
+	if staged := runGit(t, target, "diff", "--cached", "--name-only"); staged != "rascunho.txt" {
+		t.Fatalf("unexpected staged files: %q", staged)
+	}
+	if content := runGit(t, target, "show", ":rascunho.txt"); content != "staged draft" {
+		t.Fatalf("unexpected staged draft content: %q", content)
+	}
+	data, err := os.ReadFile(filepath.Join(target, "rascunho.txt"))
+	if err != nil || string(data) != "working draft" {
+		t.Fatalf("unexpected working draft content: %q, %v", data, err)
+	}
+}
+
+func runGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
 }
