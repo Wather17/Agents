@@ -42,6 +42,12 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		return nil, nil, err
 	}
 
+	type pendingFile struct {
+		result  Result
+		content []byte
+		mode    os.FileMode
+	}
+	pending := make([]pendingFile, 0, len(files))
 	installed = make([]Result, 0, len(files))
 	skipped = make([]Result, 0, len(files))
 
@@ -52,36 +58,35 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		}
 
 		target := filepath.Join(opts.TargetPath, file.TargetPath)
-
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return installed, skipped, fmt.Errorf("creating directory for %q: %w", target, err)
-		}
-
+		result := Result{Path: target, Ignored: file.Ignored}
 		exists, identical, err := compareFile(target, content)
 		if err != nil {
 			return installed, skipped, fmt.Errorf("checking file %q: %w", target, err)
 		}
-
-		if exists {
-			if identical {
-				skipped = append(skipped, Result{Path: target, Ignored: file.Ignored})
-				continue
-			}
-			if !opts.Force {
-				return installed, skipped, fmt.Errorf("file already exists with different content: %s (use --force to overwrite)", target)
-			}
+		if exists && identical {
+			skipped = append(skipped, result)
+			continue
+		}
+		if exists && !opts.Force {
+			return installed, skipped, fmt.Errorf("file already exists with different content: %s (use --force to overwrite)", target)
 		}
 
 		mode := os.FileMode(0o644)
 		if file.Executable {
 			mode = 0o755
 		}
+		pending = append(pending, pendingFile{result: result, content: content, mode: mode})
+	}
 
-		if err := os.WriteFile(target, content, mode); err != nil {
+	for _, file := range pending {
+		target := file.result.Path
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return installed, skipped, fmt.Errorf("creating directory for %q: %w", target, err)
+		}
+		if err := os.WriteFile(target, file.content, file.mode); err != nil {
 			return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
 		}
-
-		installed = append(installed, Result{Path: target, Ignored: file.Ignored})
+		installed = append(installed, file.result)
 	}
 
 	if err := ensureGitignore(opts.TargetPath, opts.Agent); err != nil {
