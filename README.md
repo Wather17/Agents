@@ -254,6 +254,18 @@ bash internal/templates/sync-issues_test.sh
 
 O sincronizador deste repositório chama a implementação de `internal/templates/files/sync-issues.sh`. O CLI instala uma cópia completa nos projetos que configura.
 
+### Cobertura Go
+
+Para reproduzir a medição da CI a partir da raiz, rode os testes com o detector de corridas e confira a linha `total:`.
+
+```bash
+profile="$(mktemp)"
+go test -count=1 -race -covermode=atomic -coverpkg=./... -coverprofile="$profile" ./...
+go tool cover -func="$profile"
+```
+
+O total também aparece no resumo da CI. Execute `bash internal/templates/sync-issues_test.sh` para verificar o sincronizador Bash em separado.
+
 ## Adicionando novos templates
 
 Para adicionar um novo template de agente:

@@ -7,6 +7,10 @@ on:
         description: Version to embed in the binaries
         required: true
         type: string
+      coverage:
+        description: Report Go statement coverage in the CI summary
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -24,7 +28,19 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Run Unit Tests and Race Detector
+        if: inputs.coverage == false
         run: go test -v -race ./...
+
+      - name: Run Unit Tests, Race Detector and Coverage
+        if: inputs.coverage
+        shell: bash
+        run: |
+          profile="$RUNNER_TEMP/agent-init-coverage.out"
+          go test -v -count=1 -race -covermode=atomic -coverpkg=./... -coverprofile="$profile" ./...
+          total=$(go tool cover -func="$profile" | awk '/^total:/ {print $NF}')
+          test -n "$total"
+          printf 'Go statement coverage: %s\n' "$total"
+          printf '### Go statement coverage\n\n**%s**\n' "$total" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Validate Workflow Scripts
         run: |
