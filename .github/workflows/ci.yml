@@ -10,34 +10,11 @@ on:
       - develop
       - main
 
+permissions:
+  contents: read
+
 jobs:
-  test-and-build:
-    name: Test and Verify Build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23.x'
-          cache: true
-          cache-dependency-path: go.mod
-
-      - name: Run Unit Tests and Race Detector
-        run: go test -v -race ./...
-
-      - name: Verify Cross-Platform Compilation
-        run: |
-          mkdir -p dist
-          GOOS=linux GOARCH=amd64 go build -o dist/agent-init-linux-amd64 ./cmd/agent-init
-          GOOS=linux GOARCH=arm64 go build -o dist/agent-init-linux-arm64 ./cmd/agent-init
-          GOOS=windows GOARCH=amd64 go build -o dist/agent-init-windows-amd64.exe ./cmd/agent-init
-
-      - name: Validate Workflow Scripts
-        run: |
-          bash -n scripts/sync-issues.sh
-          bash -n internal/templates/sync-issues_test.sh
-          bash internal/templates/sync-issues_test.sh
-          test -x scripts/sync-issues.sh
+  build-and-validate:
+    uses: ./.github/workflows/build-agent-init.yml
+    with:
+      version: v0.0.0
