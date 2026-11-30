@@ -9,27 +9,44 @@ O Agents reúne prompts, skills e o CLI `agent-init`, que instala a configuraç�
 
 ## Instalação
 
+### Via Go
+
 ```bash
 go install github.com/Wather17/Agents/cmd/agent-init@latest
+go install github.com/Wather17/Agents/cmd/agent-init@vX.Y.Z
 ```
 
-O novo caminho de instalação fica disponível a partir da primeira release com tag `vX.Y.Z` na raiz. Em um checkout do repositório, instale com `go install ./cmd/agent-init`. O Go grava o executável em `$GOBIN` ou, por padrão, em `$GOPATH/bin`.
+Substitua `vX.Y.Z` por uma tag publicada para fixar a versão. O caminho do módulo raiz fica disponível a partir da primeira release com tag na raiz. Em um checkout, execute `go install ./cmd/agent-init`. O Go grava o executável em `$GOBIN` ou, por padrão, em `$GOPATH/bin`.
+
+### Binário pré-compilado
+
+Baixe `checksums.txt` e o binário da mesma versão. [GitHub Releases](https://github.com/Wather17/Agents/releases)
+
+| Plataforma | Arquivo |
+|------------|---------|
+| Linux AMD64 | `agent-init-linux-amd64` |
+| Linux ARM64 | `agent-init-linux-arm64` |
+| Windows AMD64 | `agent-init-windows-amd64.exe` |
+
+No Linux, rode `sha256sum --ignore-missing -c checksums.txt` no diretório do download e confira o `OK` ao lado do arquivo baixado. Para Linux AMD64, instale com `install -D -m 0755 agent-init-linux-amd64 ~/.local/bin/agent-init`. Use o arquivo ARM64 no comando quando essa for a arquitetura.
+
+No Windows, confira o SHA-256 no PowerShell.
+
+```powershell
+$file = 'agent-init-windows-amd64.exe'
+$expected = (Get-Content checksums.txt | Where-Object { $_ -match '  agent-init-windows-amd64\.exe$' }) -split '\s+' | Select-Object -First 1
+if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'SHA-256 divergente' }
+```
+
+Após a verificação, salve o binário como `agent-init.exe` em um diretório que esteja no `PATH`. Rode `agent-init version` para conferir a versão instalada.
 
 ## Atualizando
 
-```bash
-agent-init update
-```
+Em Linux/WSL, `agent-init update` compara a versão instalada com a última release estável do GitHub. Quando há uma versão mais nova, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável atomicamente. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando.
 
-O comando compara a versão instalada com a última release estável do GitHub. Quando há uma versão mais nova, baixa os artefatos da tag consultada, valida o SHA-256 e substitui o executável. Em Linux/WSL, a substituição é atômica. Um build local identificado como `dev` pode adotar a release estável com `agent-init update`.
+No Windows, feche o CLI e atualize manualmente. Verifique o SHA-256 do novo binário e substitua o `agent-init.exe` instalado. O comando `Get-Command agent-init.exe` mostra o caminho atual.
 
 O comando `agent-init version` exibe a versão do build de release ou a versão do módulo registrada pelo Go. Builds locais sem versão identificável exibem `dev`.
-
-Como alternativa manual ou bootstrap:
-
-```bash
-go install github.com/Wather17/Agents/cmd/agent-init@latest
-```
 
 ## Uso
 
@@ -154,7 +171,7 @@ git tag -a v1.2.3 -m "release: agent-init v1.2.3"
 git push origin v1.2.3
 ```
 
-O workflow em `.github/workflows/release.yml` compila `./cmd/agent-init` para Linux AMD64, Linux ARM64 e Windows AMD64, publica uma GitHub Release e gera o `checksums.txt` usado pelo comando `update`.
+A CI e a release usam a mesma receita em `.github/scripts/build-release.sh`. O workflow confere SHA-256 dos três binários e testa a versão e a instalação em Linux AMD64 e Windows AMD64. A release publica os artefatos já validados junto ao `checksums.txt` usado por `agent-init update`.
 
 ## Workflow Autônomo
 
