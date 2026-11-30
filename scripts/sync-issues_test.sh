@@ -28,6 +28,7 @@ run_success_case() {
 
   mkdir -p -- "$target/issues"
   printf 'stale cache\n' > "$target/issues/stale.md"
+  printf 'notes\n' > "$target/issues/notes.txt"
 
   if ! (
     cd -- "$target"
@@ -38,6 +39,7 @@ run_success_case() {
     fail "$name synchronization failed"
   fi
 
+  assert_file_contains "$target/issues/notes.txt" 'notes'
   [[ ! -e "$target/issues/stale.md" ]] \
     || fail "$name kept a stale issue file after a successful sync"
   [[ -f "$target/issues/42-first-issue.md" ]] \
@@ -92,6 +94,7 @@ run_empty_case() {
 
   mkdir -p -- "$target/issues"
   printf 'stale cache\n' > "$target/issues/stale.md"
+  printf 'notes\n' > "$target/issues/notes.txt"
 
   if ! (
     cd -- "$target"
@@ -103,10 +106,54 @@ run_empty_case() {
     fail 'empty issue synchronization failed'
   fi
 
+  assert_file_contains "$target/issues/notes.txt" 'notes'
   [[ ! -e "$target/issues/stale.md" ]] \
     || fail 'empty synchronization kept a stale issue file'
   [[ "$(find "$target/issues" -maxdepth 1 -type f -name '*.md' -print | wc -l)" -eq 0 ]] \
     || fail 'empty synchronization created issue files'
+}
+
+run_publication_failure_case() {
+  local target="$test_path/$1"
+  local log="$target/gh.log"
+
+  mkdir -p -- "$target/issues" "$target/bin"
+  printf 'existing cache\n\n' > "$target/issues/stale.md"
+  printf 'notes\n' > "$target/issues/notes.txt"
+
+  if [[ "$1" == collision ]]; then
+    mkdir -- "$target/issues/42-first-issue.md"
+    printf 'keep me\n' > "$target/issues/42-first-issue.md/aux"
+  else
+    printf 'original first issue\n' > "$target/issues/42-first-issue.md"
+    cat > "$target/bin/mv" <<'MOCK'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "${2:-}" == issues.tmp.*/42-first-issue.md && "${@: -1}" == issues/ ]]; then
+  "$REAL_MV" -- "$2" issues/
+  "$REAL_MV" -- "$3" issues/
+  printf 'injected publication failure\n' >&2
+  exit 1
+fi
+exec "$REAL_MV" "$@"
+MOCK
+    chmod +x "$target/bin/mv"
+  fi
+  cp -R -- "$target/issues" "$target/previous"
+
+  if (
+    cd -- "$target"
+    REAL_MV="$(command -v mv)" GH_CALL_LOG="$log" \
+      PATH="$target/bin:$root_dir/scripts/testdata:$PATH" bash "$script_path"
+  ) > "$target/sync.log" 2>&1; then
+    fail "$1 returned success"
+  fi
+
+  assert_file_contains "$target/sync.log" 'Erro:'
+  if [[ "$1" == interrupted-publication ]]; then
+    assert_file_contains "$target/sync.log" 'injected publication failure'
+  fi
+  diff -r -- "$target/previous" "$target/issues"
 }
 
 cmp -s "$script_path" "$template_path" \
@@ -117,5 +164,7 @@ run_success_case "$template_path" template
 run_failure_case failure
 run_failure_case malformed
 run_empty_case
+run_publication_failure_case collision
+run_publication_failure_case interrupted-publication
 
 printf 'PASS: sync-issues.sh aggregation and cache safety checks\n'
