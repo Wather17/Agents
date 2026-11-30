@@ -195,7 +195,13 @@ func TestRunUpgradeCommitsOnlyManagedFiles(t *testing.T) {
 
 	t.Setenv(skipSelfUpdateEnv, "1")
 	originalArgs := os.Args
-	t.Cleanup(func() { os.Args = originalArgs })
+	originalCommandLine := flag.CommandLine
+	t.Cleanup(func() {
+		os.Args = originalArgs
+		flag.CommandLine = originalCommandLine
+	})
+	flag.CommandLine = flag.NewFlagSet("agent-init", flag.ContinueOnError)
+	flag.CommandLine.SetOutput(io.Discard)
 	os.Args = []string{"agent-init", "upgrade", "--path", target, "--force-shared"}
 	if err := runUpgradeCommand(); err != nil {
 		t.Fatal(err)
