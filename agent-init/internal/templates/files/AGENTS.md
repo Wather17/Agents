@@ -41,15 +41,7 @@ Se faltar informação, busque primeiro no código, testes, histórico e coment�
 
 Um lote é uma fila de issues prontas, não um PR que mistura assuntos. Cada issue deve manter sua própria branch, commits, PR e critérios de aceite.
 
-Ao iniciar uma sessão:
-
-1. Verifique o estado do worktree.
-2. Execute `git fetch --prune origin`.
-3. Mude para `main` e atualize com `git pull --ff-only`.
-4. Execute `./scripts/sync-issues.sh`.
-5. Diferencie erro de sincronização de uma fila sem issues.
-6. Leia todas as issues disponíveis e monte a ordem por prioridade e dependências.
-7. Selecione a próxima issue pronta e registre a claim com label ou comentário quando possível.
+Siga a skill `autonomous-batch` para atualizar `origin/main`, sincronizar a fila em worktree isolado e verificar reivindicações, branches e PRs antes de iniciar. Preserve o checkout de origem. Retome o trabalho anterior quando a posse estiver confirmada e siga para a próxima issue se encontrar outro executor ativo ou posse incerta.
 
 Execute as issues prontas sequencialmente até não restar nenhuma. Não processe uma issue bloqueada apenas para esvaziar a fila. Se uma issue falhar por falta de contexto, bloqueie-a e continue o lote.
 
@@ -69,7 +61,7 @@ Para cada issue selecionada:
 1. Leia a issue inteira, incluindo comentários e critérios de aceite.
 2. Inspecione os arquivos afetados, testes relacionados e histórico relevante.
 3. Confirme mentalmente o escopo e a estratégia antes de editar.
-4. Crie uma branch a partir de `main` no formato `issue/<numero>-<slug>`.
+4. Para trabalho novo, crie a branch `issue/<numero>-<slug>` em worktree isolado a partir de `origin/main`. Para retomada, siga com a branch e o PR existentes.
 5. Implemente a menor solução completa, preservando padrões existentes.
 6. Adicione ou atualize testes para o fluxo principal, erros e casos de borda relevantes.
 7. Atualize documentação quando o comportamento público mudar.
@@ -91,13 +83,12 @@ Use commits pequenos e Conventional Commits:
 Depois da validação local:
 
 1. Faça push da branch.
-2. Abra um PR para `main` com `Resolves #<numero>`.
+2. Abra ou atualize o PR para `main` e confira `Resolves #<numero>`.
 3. Inclua resumo, decisões, critérios atendidos, comandos executados e riscos conhecidos.
 4. Aguarde a CI com `gh pr checks --watch`.
 5. Só faça merge se a CI estiver verde, não houver conflitos, não houver comentários pendentes e os critérios de aceite estiverem atendidos.
-6. Use `gh pr merge --merge --delete-branch`.
-7. Volte para `main`, atualize com `git pull --ff-only` e remova a branch local já integrada.
-8. Confirme que a issue foi fechada e continue com a próxima issue pronta.
+6. Faça o merge conforme a skill `autonomous-batch` e confirme que a issue foi fechada.
+7. Atualize `origin/main` e aplique a limpeza segura da skill aos worktrees e branches do lote antes de continuar.
 
 ## 7. Autonomia e Paradas
 

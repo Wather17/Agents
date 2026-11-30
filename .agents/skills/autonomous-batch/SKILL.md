@@ -20,13 +20,12 @@ Esta skill coordena a execução contínua de issues prontas. Um lote é uma fil
 
 Antes de selecionar trabalho:
 
-1. Execute `git status --short`.
-2. Se houver alterações que não pertencem ao lote, preserve-as e pare.
-3. Execute `git fetch --prune origin`.
-4. Execute `git switch main` e `git pull --ff-only`.
-5. Execute `./scripts/sync-issues.sh`.
-6. Se a sincronização falhar, pare o lote e reporte o erro. Não trate falha de rede ou autenticação como fila vazia.
-7. Leia todas as issues sincronizadas antes de escolher a primeira.
+1. No checkout de origem, consulte `git status --short --branch` e `git worktree list --porcelain`. Preserve a branch, o HEAD, o índice e os arquivos desse checkout.
+2. Execute `git fetch --prune origin` e confirme que `origin/main` está atualizado.
+3. Use um diretório vazio e exclusivo do lote para criar um worktree com `git worktree add --detach <diretório> origin/main`. Rode `./scripts/sync-issues.sh` nesse worktree.
+4. Se a sincronização falhar, interrompa o lote e reporte o erro. Leia todas as issues sincronizadas antes de escolher a primeira.
+
+Use o worktree de origem para consultar o repositório e atualizar referências. Faça a sincronização, a implementação e as verificações em worktrees do lote.
 
 ## 3. Classificação
 
@@ -35,9 +34,9 @@ Classifique cada issue:
 - `status:ready`: contrato completo, sem bloqueios e com critérios verificáveis.
 - `status:needs-refinement`: faltam contexto, decisão ou critério de aceite.
 - `status:blocked`: depende de outra issue, acesso, decisão ou recurso indisponível.
-- `status:in-progress`: já foi reivindicada por outro trabalho; não duplique.
+- `status:in-progress`: verifique a reivindicação e aplique as regras de retomada.
 
-Uma issue sem label de estado pode ser considerada pronta somente se passar o gate descrito em `refine-issues.md`.
+Uma issue sem label de estado pode ser considerada pronta somente se passar o gate da skill `refine-issues`.
 
 Ordene issues prontas por:
 
@@ -46,7 +45,15 @@ Ordene issues prontas por:
 3. Menor risco e menor escopo.
 4. Data de criação mais antiga.
 
-Antes de iniciar, registre a claim com `status:in-progress` ou um comentário no GitHub quando os labels não estiverem disponíveis. Não reivindique uma issue que já tenha trabalho ativo sem verificar a branch e o PR correspondentes.
+### Trabalho existente e retomada
+
+Antes de reivindicar, criar uma branch ou abrir um PR:
+
+1. Releia a issue no GitHub, incluindo comentários de reivindicação. Procure PRs associados, inclusive rascunhos e PRs já integrados. Confira os vínculos com a issue, o corpo dos PRs e branches compatíveis com `issue/<numero>-*`. Use `gh pr list --state all` na busca.
+2. Compare com branches locais e remotas e com `git worktree list --porcelain`. Se o PR já foi integrado, consulte o estado da issue, registre qualquer discrepância e siga a fila.
+3. Retome uma branch existente quando registros do lote ou orientação explícita do usuário confirmarem a posse, e o worktree estiver livre para uso. Se houver PR, reutilize-o. Confira base, diff, estado da CI para o HEAD, conflitos, revisões e comentários pendentes para continuar da etapa alcançada.
+4. Se outra sessão estiver ativa ou a posse for incerta, preserve o checkout, a branch e o PR e siga para a próxima issue. A reivindicação pode estar registrada em comentário ou PR mesmo quando o repositório usa apenas labels de tipo.
+5. Para trabalho novo, registre a reivindicação com `status:in-progress` ou um comentário no GitHub. Crie a branch no próprio worktree da issue com `git worktree add -b issue/<numero>-<slug> <diretório> origin/main`.
 
 ## 4. Execução de Cada Issue
 
@@ -55,13 +62,13 @@ Para a issue escolhida:
 1. Leia corpo, comentários, dependências e critérios de aceite.
 2. Verifique no repositório se os arquivos e símbolos descritos existem.
 3. Consulte o histórico antes de decidir uma alteração relevante.
-4. Crie `issue/<numero>-<slug>` a partir de `main`.
+4. Trabalhe na branch e no worktree decididos na etapa de reivindicação ou retomada.
 5. Implemente somente o escopo da issue.
 6. Adicione testes para sucesso, erro e bordas relevantes.
 7. Execute os comandos de validação da issue e os padrões do projeto.
 8. Revise o diff e os secrets antes de commitar.
 9. Faça commits pequenos e descritivos.
-10. Abra o PR para `main` contendo `Resolves #<numero>`.
+10. Faça push e abra o PR para `main` contendo `Resolves #<numero>` quando ainda não houver um PR. Se estiver retomando, faça push para atualizar o PR existente.
 
 Não agrupe issues diferentes no mesmo PR. Se a implementação revelar trabalho adicional, registre uma nova issue e mantenha a atual limitada ao contrato aprovado.
 
@@ -76,13 +83,9 @@ O merge automático só é permitido quando todos os gates forem verdadeiros:
 - CI verde, verificada com `gh pr checks --watch`.
 - Nenhuma revisão ou comentário pendente que exija mudança.
 
-Com todos os gates atendidos, execute:
+Com todos os gates atendidos, execute `gh pr merge <PR> --merge --match-head-commit <SHA-validado>` e confirme o fechamento da issue. Atualize `origin/main` com `git fetch --prune origin` para a próxima issue.
 
-```bash
-gh pr merge --merge --delete-branch
-```
-
-Depois do merge, atualize `main` com `git pull --ff-only`, remova a branch local integrada, confirme o fechamento da issue e execute `git fetch --prune origin`.
+Remova apenas worktrees e branches locais criados pelo lote. Verifique o estado limpo do worktree (índice, arquivos e itens não rastreados), confirme a integração do HEAD e use `git worktree remove <diretório>` e `git branch -d <branch>`, sem forçar a limpeza. Faça a limpeza a partir de um worktree controlado pelo lote ou consulte o repositório sem alternar o checkout de origem.
 
 ## 6. Bloqueios e Falhas
 
