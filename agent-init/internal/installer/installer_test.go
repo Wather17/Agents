@@ -1,6 +1,8 @@
 package installer
 
 import (
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,6 +97,69 @@ func TestInstallFailsWhenFilesDifferWithoutForce(t *testing.T) {
 	if _, _, err := Install(Options{TargetPath: target, Agent: templates.Gemini}); err == nil {
 		t.Fatal("install should fail when file differs without force")
 	}
+}
+
+func TestInstallConflictsLeaveTargetUnchanged(t *testing.T) {
+	for _, tc := range []struct {
+		conflict string
+		addAgent bool
+	}{
+		{conflict: "AGENTS.md"},
+		{conflict: "scripts/sync-issues.sh"},
+		{conflict: "scripts/sync-issues.sh", addAgent: true},
+	} {
+		name := tc.conflict
+		if tc.addAgent {
+			name = "add agent with " + name
+		}
+		t.Run(name, func(t *testing.T) {
+			target := t.TempDir()
+			if tc.addAgent {
+				if _, _, err := Install(Options{TargetPath: target, Agent: templates.Gemini}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			conflict := filepath.Join(target, filepath.FromSlash(tc.conflict))
+			if err := os.MkdirAll(filepath.Dir(conflict), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(conflict, []byte("project content"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			before := targetFiles(t, target)
+			installed, _, err := Install(Options{TargetPath: target, Agent: templates.Codex})
+			if err == nil || !strings.Contains(err.Error(), conflict) || len(installed) != 0 {
+				t.Fatalf("expected conflict before installation at %q, got %v and %v", conflict, installed, err)
+			}
+			if after := targetFiles(t, target); !maps.Equal(before, after) {
+				t.Fatalf("target changed on conflict: before %q, after %q", before, after)
+			}
+		})
+	}
+}
+
+func targetFiles(t *testing.T, target string) map[string]string {
+	t.Helper()
+	files := make(map[string]string)
+	if err := filepath.WalkDir(target, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			files[path] = "/"
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files[path] = string(data)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return files
 }
 
 func TestInstallSucceedsWithForce(t *testing.T) {
