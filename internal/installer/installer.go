@@ -2,7 +2,6 @@
 package installer
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,8 +24,9 @@ type UpgradeOptions struct {
 
 // Result describes a file handled during installation.
 type Result struct {
-	Path    string
-	Ignored bool
+	Path       string
+	Ignored    bool
+	BackupPath string
 }
 
 // Install writes the embedded template files to the target directory.
@@ -43,9 +43,9 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 	}
 
 	type pendingFile struct {
-		result  Result
-		content []byte
-		mode    os.FileMode
+		result Result
+		update preparedFile
+		mode   os.FileMode
 	}
 	pending := make([]pendingFile, 0, len(files))
 	installed = make([]Result, 0, len(files))
@@ -59,15 +59,15 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 
 		target := filepath.Join(opts.TargetPath, file.TargetPath)
 		result := Result{Path: target, Ignored: file.Ignored}
-		exists, identical, err := compareFile(target, content)
+		update, err := prepareFile(target, content, file.Prompt)
 		if err != nil {
 			return installed, skipped, fmt.Errorf("checking file %q: %w", target, err)
 		}
-		if exists && identical {
+		if update.identical {
 			skipped = append(skipped, result)
 			continue
 		}
-		if exists && !opts.Force {
+		if update.exists && !opts.Force {
 			return installed, skipped, fmt.Errorf("file already exists with different content: %s (use --force to overwrite)", target)
 		}
 
@@ -75,7 +75,7 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		if file.Executable {
 			mode = 0o755
 		}
-		pending = append(pending, pendingFile{result: result, content: content, mode: mode})
+		pending = append(pending, pendingFile{result: result, update: update, mode: mode})
 	}
 
 	for _, file := range pending {
@@ -83,9 +83,11 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return installed, skipped, fmt.Errorf("creating directory for %q: %w", target, err)
 		}
-		if err := os.WriteFile(target, file.content, file.mode); err != nil {
+		backup, err := file.update.write(opts.TargetPath, target, file.mode)
+		if err != nil {
 			return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
 		}
+		file.result.BackupPath = backup
 		installed = append(installed, file.result)
 	}
 
@@ -189,28 +191,20 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 
 	for _, file := range files {
 		target := filepath.Join(targetPath, file.TargetPath)
-		exists, err := fileExists(target)
-		if err != nil {
-			return installed, skipped, fmt.Errorf("checking file %q: %w", target, err)
-		}
-		if !exists {
-			if file.Prompt {
-				// The prompt existed during agent detection. Do not create it if
-				// it was removed while the upgrade was running.
-				continue
-			}
-		}
-
 		content, err := templates.Read(file.SourcePath)
 		if err != nil {
 			return installed, skipped, fmt.Errorf("reading embedded file %q: %w", file.SourcePath, err)
 		}
 
-		exists, identical, err := compareFile(target, content)
+		update, err := prepareFile(target, content, file.Prompt)
 		if err != nil {
-			return installed, skipped, fmt.Errorf("comparing file %q: %w", target, err)
+			return installed, skipped, fmt.Errorf("checking file %q: %w", target, err)
 		}
-		if exists && identical {
+		if !update.exists && file.Prompt {
+			// The prompt may have been removed after agent detection.
+			continue
+		}
+		if update.identical {
 			skipped = append(skipped, Result{Path: target, Ignored: file.Ignored})
 			continue
 		}
@@ -222,10 +216,11 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return installed, skipped, fmt.Errorf("creating directory for %q: %w", target, err)
 		}
-		if err := os.WriteFile(target, content, mode); err != nil {
+		backup, err := update.write(targetPath, target, mode)
+		if err != nil {
 			return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
 		}
-		installed = append(installed, Result{Path: target, Ignored: file.Ignored})
+		installed = append(installed, Result{Path: target, Ignored: file.Ignored, BackupPath: backup})
 	}
 
 	if !manifestExists {
@@ -286,20 +281,6 @@ func removeLegacySkills(targetPath string) error {
 		}
 	}
 	return nil
-}
-
-// compareFile checks whether the file at path exists and whether its content
-// is identical to the provided content. It returns (false, false, nil) when the
-// file does not exist.
-func compareFile(path string, content []byte) (exists bool, identical bool, err error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, false, nil
-		}
-		return false, false, err
-	}
-	return true, bytes.Equal(data, content), nil
 }
 
 func ensureGitignore(targetPath string, agent templates.Agent) error {

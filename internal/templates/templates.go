@@ -109,7 +109,7 @@ func IgnoredEntries(agent Agent) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	entries := []string{"# AI agent configuration files", "/.agent-init.json"}
+	entries := []string{"# AI agent configuration files", "/.agent-init.json", "/.agent-init-backups/"}
 	for _, file := range files {
 		if file.Ignored {
 			entries = append(entries, "/"+file.TargetPath)

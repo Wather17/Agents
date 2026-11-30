@@ -78,6 +78,12 @@ Quando `docs/` está ausente, a instalação cria um índice em `docs/README.md`
 
 Em projetos já configurados, `agent-init upgrade` entrega a skill `project-docs`. Ao implementar uma mudança, use a skill para registrar exemplos que possam ser executados, decisões e casos de borda confirmados. A skill reaproveita a página da área e acompanha a implementação no mesmo PR.
 
+### Memória local nos prompts
+
+Adicione notas entre os marcadores da seção **Memória local do projeto**, no fim de `AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`. Guarde fatos confirmados e restrições duradouras. Use a documentação do projeto para procedimentos e explicações.
+
+O upgrade e a reinstalação com `--force` preservam o conteúdo entre os marcadores. Ao substituir um prompt antigo sem a seção, o CLI exibe o caminho de uma cópia integral em `.agent-init-backups/`, ignorada pelo Git. Consulte essa cópia e mova as notas relevantes para o novo bloco. Se um marcador estiver ausente, duplicado ou fora de ordem, corrija o par no arquivo indicado antes de repetir o comando.
+
 ### Templates disponíveis
 
 | Template   | Arquivo instalado | Convenção    |
