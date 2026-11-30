@@ -346,9 +346,15 @@ func filterMissing(entries []string, existing string) []string {
 		if entry == "" {
 			continue
 		}
-		if !containsLine(existing, entry) {
-			missing = append(missing, entry)
+		if containsLine(existing, entry) {
+			continue
 		}
+		// Older installs used the same paths without a leading slash.
+		// Preserve those rules and avoid adding a redundant entry.
+		if strings.HasPrefix(entry, "/") && containsLine(existing, entry[1:]) {
+			continue
+		}
+		missing = append(missing, entry)
 	}
 	return missing
 }

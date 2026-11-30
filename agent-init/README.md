@@ -67,6 +67,8 @@ Os arquivos abaixo são instalados localmente, mas adicionados ao `.gitignore` p
 - `.agent-init.json`
 - `issues/`
 
+As novas regras são relativas ao diretório do `.gitignore` da instalação. Para revisar uma instalação antiga, use `git check-ignore -v -- subdir/AGENTS.md` para localizar a regra que afeta um caminho. Se ela for do Agents e o alcance amplo for indesejado, acrescente a barra inicial à regra, por exemplo `/AGENTS.md` ou `/issues/`. O CLI preserva as regras existentes.
+
 O `upgrade` remove automaticamente arquivos legados de versões anteriores, incluindo os flats `.agents/skills/*.md`, o agente `agents/issue-architect.md` e `.opencode/agent/issue-architect.md`.
 
 ### Templates disponíveis
@@ -194,6 +196,6 @@ Para adicionar um novo template de agente:
 
 1. Adicione o arquivo de prompt em `internal/templates/files/` (ex: `CLAUDE.md`).
 2. Declare o novo agente em `internal/templates/templates.go`.
-3. Implemente os retornos de `FilesFor()` e `IgnoredEntries()` para o novo agente.
+3. Declare os arquivos em `FilesFor()` e marque os caminhos locais com `Ignored`.
 4. Adicione testes em `internal/templates/templates_test.go` e `internal/installer/installer_test.go`.
 5. Atualize este README com o novo template.

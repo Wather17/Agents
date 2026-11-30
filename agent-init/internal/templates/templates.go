@@ -101,56 +101,15 @@ func Read(sourcePath string) ([]byte, error) {
 // IgnoredEntries returns the gitignore entries that should be added for the
 // installed files.
 func IgnoredEntries(agent Agent) ([]string, error) {
-	switch agent {
-	case Antigravity:
-		return []string{
-			"# AI agent configuration files",
-			".agent-init.json",
-			"GEMINI.md",
-			".agents/skills/audit-issues/SKILL.md",
-			".agents/skills/refine-issues/SKILL.md",
-			".agents/skills/autonomous-batch/SKILL.md",
-			"",
-			"# Synced GitHub issues",
-			"issues/",
-		}, nil
-	case OpenCode:
-		return []string{
-			"# AI agent configuration files",
-			".agent-init.json",
-			"AGENTS.md",
-			".opencode/skill/audit-issues/SKILL.md",
-			".opencode/skill/refine-issues/SKILL.md",
-			".opencode/skill/autonomous-batch/SKILL.md",
-			"",
-			"# Synced GitHub issues",
-			"issues/",
-		}, nil
-	case Codex:
-		return []string{
-			"# AI agent configuration files",
-			".agent-init.json",
-			"AGENTS.md",
-			".agents/skills/audit-issues/SKILL.md",
-			".agents/skills/refine-issues/SKILL.md",
-			".agents/skills/autonomous-batch/SKILL.md",
-			"",
-			"# Synced GitHub issues",
-			"issues/",
-		}, nil
-	case Claude:
-		return []string{
-			"# AI agent configuration files",
-			".agent-init.json",
-			"CLAUDE.md",
-			".claude/skills/audit-issues/SKILL.md",
-			".claude/skills/refine-issues/SKILL.md",
-			".claude/skills/autonomous-batch/SKILL.md",
-			"",
-			"# Synced GitHub issues",
-			"issues/",
-		}, nil
-	default:
-		return nil, fmt.Errorf("unsupported agent: %q", agent)
+	files, err := FilesFor(agent)
+	if err != nil {
+		return nil, err
 	}
+	entries := []string{"# AI agent configuration files", "/.agent-init.json"}
+	for _, file := range files {
+		if file.Ignored {
+			entries = append(entries, "/"+file.TargetPath)
+		}
+	}
+	return append(entries, "", "# Synced GitHub issues", "/issues/"), nil
 }

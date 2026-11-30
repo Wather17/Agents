@@ -181,7 +181,7 @@ func TestInstallSucceedsWithForce(t *testing.T) {
 func TestInstallDoesNotDuplicateGitignoreEntries(t *testing.T) {
 	target := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(target, ".gitignore"), []byte("GEMINI.md\nissues/\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(target, ".gitignore"), []byte("# Regra local\n/custom.tmp\nGEMINI.md\nissues/\n"), 0o644); err != nil {
 		t.Fatalf("failed to create .gitignore: %v", err)
 	}
 
@@ -194,6 +194,9 @@ func TestInstallDoesNotDuplicateGitignoreEntries(t *testing.T) {
 		t.Fatalf("failed to read .gitignore: %v", err)
 	}
 
+	if !strings.HasPrefix(string(gitignore), "# Regra local\n/custom.tmp\nGEMINI.md\nissues/\n") {
+		t.Fatalf("preexisting rules changed: %s", gitignore)
+	}
 	count := strings.Count(string(gitignore), "GEMINI.md")
 	if count != 1 {
 		t.Errorf("expected GEMINI.md once in .gitignore, found %d", count)
