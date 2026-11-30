@@ -24,16 +24,17 @@ printf 'Sincronizando issues abertas do GitHub...\n'
 # O cache atual só é substituído depois que a consulta e o processamento de
 # todas as issues terminarem com sucesso.
 tmp_dir=$(mktemp -d "${ISSUES_DIR}.tmp.XXXXXX")
-issue_data="$tmp_dir/issues.tsv"
+issue_data="$tmp_dir/issues.txt"
 
 # Uma única consulta traz todos os dados necessários. Cada campo é codificado
 # individualmente para que tabs e quebras de linha do título, corpo ou
-# comentários não quebrem o protocolo TSV consumido pelo Bash abaixo.
+# comentários não quebrem o registro. O separador | está fora do alfabeto
+# Base64 e preserva campos vazios na leitura com IFS.
 if ! gh issue list \
   --state open \
   --limit 1000 \
   --json number,title,body,labels,comments \
-  --jq '.[] | [(.number | tostring), (.title // ""), (.labels | map(.name) | join(", ")), (.body // ""), (.comments | map("### Comentário por @\(.author.login):\n\(.body)\n") | join("\n"))] | map(@base64) | @tsv' \
+  --jq '.[] | [(.number | tostring), (.title // ""), (.labels | map(.name) | join(", ")), (.body // ""), (.comments | map("### Comentário por @\(.author.login):\n\(.body)\n") | join("\n"))] | map(@base64) | join("|")' \
   > "$issue_data"; then
   printf 'Erro: não foi possível consultar as issues abertas. Verifique a autenticação e a conexão.\n' >&2
   exit 1
@@ -53,15 +54,15 @@ count=0
 
 while IFS= read -r record || [[ -n "$record" ]]; do
   # O registro é produzido pelo --jq acima, portanto deve sempre conter
-  # exatamente quatro tabs separando os cinco campos codificados.
-  record_without_tabs="${record//$'\t'/}"
-  tab_count=$((${#record} - ${#record_without_tabs}))
-  if ((tab_count != 4)); then
+  # exatamente quatro barras verticais separando os cinco campos codificados.
+  record_without_separators="${record//|/}"
+  separator_count=$((${#record} - ${#record_without_separators}))
+  if ((separator_count != 4)); then
     printf 'Erro: resposta inválida ao consultar as issues abertas.\n' >&2
     exit 1
   fi
 
-  IFS=$'\t' read -r encoded_num encoded_title encoded_labels encoded_body encoded_comments <<< "$record"
+  IFS='|' read -r encoded_num encoded_title encoded_labels encoded_body encoded_comments <<< "$record"
   if ! num=$(decode_base64 "$encoded_num") || ! title=$(decode_base64 "$encoded_title") \
     || ! labels=$(decode_base64 "$encoded_labels") || ! body=$(decode_base64 "$encoded_body") \
     || ! comments=$(decode_base64 "$encoded_comments"); then

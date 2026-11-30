@@ -15,6 +15,11 @@ if [[ "$*" != *"--json number,title,body,labels,comments"* ]]; then
   exit 98
 fi
 
+if [[ "$*" != *'map(@base64) | join("|")'* ]]; then
+  printf 'unexpected record encoding: %s\n' "$*" >&2
+  exit 99
+fi
+
 if [[ "${GH_MODE:-success}" == "failure" ]]; then
   exit 1
 fi
@@ -23,12 +28,17 @@ if [[ "${GH_MODE:-success}" == "empty" ]]; then
   exit 0
 fi
 
+if [[ "${GH_MODE:-success}" == "malformed" ]]; then
+  printf 'not-a-record\n'
+  exit 0
+fi
+
 encode() {
   printf '%s' "$1" | base64 | tr -d '\n'
 }
 
 record() {
-  printf '%s\t%s\t%s\t%s\t%s\n' \
+  printf '%s|%s|%s|%s|%s\n' \
     "$(encode "$1")" \
     "$(encode "$2")" \
     "$(encode "$3")" \
@@ -44,3 +54,6 @@ record \
   $'### Comentário por @alice:\ncomentário 1\n\n### Comentário por @bob:\ncomentário 2\n'
 
 record "7" "🚀" "" "" ""
+
+record "8" $'Sem rótulos\tna pauta' "" $'Critério de aceite\nsegunda linha' ""
+record "9" "Sem descrição" "bug" "" $'### Comentário por @alice:\ncomentário\tcom tab'
