@@ -1,0 +1,100 @@
+package main
+
+import (
+	"flag"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestInstallFinishesDeferredCommit(t *testing.T) {
+	target := newCLIRepository(t)
+	runGit(t, target, "commit", "--allow-empty", "-m", "initial")
+	before := runGit(t, target, "rev-parse", "HEAD")
+	if err := runInstall("codex", target, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if after := runGit(t, target, "rev-parse", "HEAD"); after != before {
+		t.Fatal("--no-commit created a commit")
+	}
+	if files := runGit(t, target, "ls-files"); files != "" {
+		t.Fatalf("--no-commit staged files: %q", files)
+	}
+
+	if err := runInstall("codex", target, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if files := runGit(t, target, "ls-files"); files != ".gitignore\nscripts/sync-issues.sh" {
+		t.Fatalf("unexpected tracked files: %q", files)
+	}
+	committed := runGit(t, target, "rev-parse", "HEAD")
+	if err := runInstall("codex", target, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if after := runGit(t, target, "rev-parse", "HEAD"); after != committed {
+		t.Fatal("identical reinstallation created another commit")
+	}
+}
+
+func TestUpgradeFinishesDeferredSharedCommitOnlyWhenRequested(t *testing.T) {
+	target := newCLIRepository(t)
+	if err := runInstall("codex", target, false, false); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(target, "scripts", "sync-issues.sh")
+	if err := os.WriteFile(script, []byte("previous script"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, target, "add", "scripts/sync-issues.sh")
+	runGit(t, target, "commit", "-m", "previous script")
+	before := runGit(t, target, "rev-parse", "HEAD")
+
+	t.Setenv(skipSelfUpdateEnv, "1")
+	runUpgradeForTest(t, target, "--force-shared", "--no-commit")
+	runUpgradeForTest(t, target)
+	if after := runGit(t, target, "rev-parse", "HEAD"); after != before {
+		t.Fatal("upgrade committed a script without permission")
+	}
+	if paths := runGit(t, target, "diff", "--name-only"); paths != "scripts/sync-issues.sh" {
+		t.Fatalf("expected the script to remain pending, got %q", paths)
+	}
+
+	runUpgradeForTest(t, target, "--force-shared")
+	if files := runGit(t, target, "show", "--format=", "--name-only", "HEAD"); files != "scripts/sync-issues.sh" {
+		t.Fatalf("unexpected committed files: %q", files)
+	}
+	if pending := runGit(t, target, "status", "--porcelain"); pending != "" {
+		t.Fatalf("upgrade left pending files: %q", pending)
+	}
+}
+
+func TestInstallRespectsProjectIgnoreForSharedScript(t *testing.T) {
+	target := newCLIRepository(t)
+	if err := os.WriteFile(filepath.Join(target, ".gitignore"), []byte("/scripts/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInstall("codex", target, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInstall("codex", target, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if files := runGit(t, target, "ls-files"); files != ".gitignore" {
+		t.Fatalf("unexpected tracked files: %q", files)
+	}
+}
+
+func runUpgradeForTest(t *testing.T, target string, args ...string) {
+	t.Helper()
+	previousFlags, previousArgs := flag.CommandLine, os.Args
+	defer func() {
+		flag.CommandLine, os.Args = previousFlags, previousArgs
+	}()
+	flag.CommandLine = flag.NewFlagSet("agent-init", flag.ContinueOnError)
+	flag.CommandLine.SetOutput(io.Discard)
+	os.Args = append([]string{"agent-init", "upgrade", "--path", target}, args...)
+	if err := runUpgradeCommand(); err != nil {
+		t.Fatal(err)
+	}
+}

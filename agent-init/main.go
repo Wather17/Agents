@@ -85,7 +85,7 @@ func runUpgradeCommand() error {
 		return nil
 	}
 
-	return commitIfNeeded(absPath, installed)
+	return commitIfNeeded(absPath, append(installed, skipped...))
 }
 
 func runInstall(agentName, targetPath string, force, skipCommit bool) error {
@@ -115,7 +115,7 @@ func runInstall(agentName, targetPath string, force, skipCommit bool) error {
 		return nil
 	}
 
-	return commitIfNeeded(absPath, installed)
+	return commitIfNeeded(absPath, append(installed, skipped...))
 }
 
 func printResults(installed, skipped []installer.Result) {
@@ -138,43 +138,46 @@ func printResults(installed, skipped []installer.Result) {
 	}
 }
 
-func commitIfNeeded(absPath string, installed []installer.Result) error {
-	var commitable []string
-	for _, r := range installed {
-		if !r.Ignored {
-			commitable = append(commitable, r.Path)
-		}
-	}
-
+func commitIfNeeded(absPath string, candidates []installer.Result) error {
 	if !git.IsRepository(absPath) {
 		fmt.Println("Target path is not a git repository; skipping commit.")
 		return nil
 	}
 
-	gitignorePath := filepath.Join(absPath, ".gitignore")
-	filesToCommit := append([]string{gitignorePath}, commitable...)
+	paths := []string{filepath.Join(absPath, ".gitignore")}
+	for _, result := range candidates {
+		if !result.Ignored {
+			paths = append(paths, result.Path)
+		}
+	}
 
-	relFiles := make([]string, len(filesToCommit))
-	for i, f := range filesToCommit {
-		rel, err := filepath.Rel(absPath, f)
+	var relFiles []string
+	for _, path := range paths {
+		rel, err := filepath.Rel(absPath, path)
 		if err != nil {
 			return err
 		}
-		relFiles[i] = rel
+		// Untracked files excluded by the project's ignore rules are absent
+		// from Git status, so they never reach git add.
+		changed, err := git.HasChanges(absPath, []string{rel})
+		if err != nil {
+			return err
+		}
+		if changed {
+			relFiles = append(relFiles, rel)
+		}
 	}
-
-	hasChanges, err := git.HasChanges(absPath, relFiles)
-	if err != nil {
-		return err
-	}
-	if !hasChanges {
+	if len(relFiles) == 0 {
 		fmt.Println("No changes to commit.")
 		return nil
 	}
 
 	msg := "chore(agent-init): update agent configuration files"
-	if len(commitable) > 0 {
-		msg = fmt.Sprintf("chore(agent-init): update %s", filepath.Base(commitable[0]))
+	for _, rel := range relFiles {
+		if rel != ".gitignore" {
+			msg = fmt.Sprintf("chore(agent-init): update %s", filepath.Base(rel))
+			break
+		}
 	}
 	if err := git.Commit(absPath, relFiles, msg); err != nil {
 		return err
