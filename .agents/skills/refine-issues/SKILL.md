@@ -7,6 +7,16 @@ description: Refina ideias brutas, bugs e demandas técnicas em issues autossufi
 
 Esta skill transforma ideias brutas, bugs encontrados e demandas técnicas em issues prontas para execução autônoma. Ela também pode ser usada para auditar o repositório e separar problemas em tarefas atômicas.
 
+## 1.1. Contrato no Modo Plan
+
+Quando esta skill for usada dentro do modo plan, o objetivo da execução é refinar e planejar a issue, não implementar a mudança descrita nela. Nesse contexto:
+
+- A execução do agente consiste em investigar o repositório e o histórico, eliminar ambiguidades essenciais, definir escopo e não-escopo, preencher a issue e deixá-la pronta para um executor posterior.
+- O plano de implementação da seção 8 é o plano do trabalho futuro; ele não autoriza alterar código de produção, testes ou configuração durante o refinamento.
+- O resultado esperado é uma issue autossuficiente com estado `status:ready`, `status:needs-refinement` ou `status:blocked`, conforme o gate da seção 4.
+- Se o fluxo incluir criação no GitHub, crie a issue somente depois de obter consenso e passar pelo gate de prontidão da seção 4.
+- Não trate a permanência no modo plan como motivo para executar a implementação. Se o usuário mudar explicitamente o objetivo para implementação, encerre o fluxo de refinamento e siga o fluxo de implementação apropriado.
+
 ## 1. Quando Usar
 
 Use esta skill quando:

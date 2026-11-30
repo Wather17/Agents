@@ -87,6 +87,59 @@ Com todos os gates atendidos, execute `gh pr merge <PR> --merge --match-head-com
 
 Remova apenas worktrees e branches locais criados pelo lote. Verifique o estado limpo do worktree (índice, arquivos e itens não rastreados), confirme a integração do HEAD e use `git worktree remove <diretório>` e `git branch -d <branch>`, sem forçar a limpeza. Faça a limpeza a partir de um worktree controlado pelo lote ou consulte o repositório sem alternar o checkout de origem.
 
+### Revisão de domínio no Todoist
+
+Depois de confirmar um merge bem-sucedido, crie uma tarefa de domínio no Todoist somente quando todas as condições abaixo forem verdadeiras:
+
+- A issue é do tipo `Feature`.
+- O comportamento aceito adiciona ou altera uma capacidade observável por quem usa o projeto, pela CLI, pelo workflow ou pela saída produzida.
+- A mudança não é apenas bug fix, refactor, documentação, teste, atualização de dependência, CI ou limpeza interna.
+
+Essa integração é opcional. Use-a somente quando o host oferecer ferramentas Todoist; sua ausência ou falha nunca pode bloquear o merge, reabrir a issue ou interromper o lote. Registre no resumo final quando a tarefa não puder ser criada.
+
+Para criar a tarefa:
+
+1. Procure o projeto ativo com o nome exato `projetos`. Não crie um projeto automaticamente; se ele não existir, registre a tarefa como ignorada.
+2. Use duas labels: o nome do repositório (por exemplo, `Agents`) e `review`. Crie uma label ausente somente se o conector permitir; se isso falhar, não bloqueie o workflow.
+3. Use o título estável `[<repositorio> #<issue>] Dominar feature: <título da issue>`.
+4. Antes de criar, procure uma tarefa existente pelo marcador estável da issue e pela URL canônica da issue. Se já existir, não duplique; atualize apenas campos ausentes quando isso for seguro.
+5. Preencha a descrição sem copiar secrets ou grandes trechos de código, usando este formato:
+
+   ```markdown
+   ## Por que existe
+   [Problema resolvido e para quem.]
+
+   ## O que mudou
+   [Comportamento observável antes/depois.]
+
+   ## Como funciona
+   [Fluxo ponta a ponta em passos curtos.]
+
+   ## Decisões e invariantes
+   [Regras que precisam continuar verdadeiras.]
+
+   ## Pontos-chave
+   [Arquivos, símbolos e interfaces relevantes.]
+
+   ## Limites e falhas
+   [O que não cobre e como erros aparecem.]
+
+   ## Explique sem consultar o código
+   - O que dispara essa feature?
+   - Qual é o fluxo principal?
+   - Quais decisões ou invariantes eu preciso lembrar?
+   - Como eu investigaria uma falha?
+
+   ## Rastreamento
+   - Issue: [URL]
+   - PR: [URL]
+   - Merge: [commit ou URL]
+   ```
+
+6. Inclua no corpo um marcador único como `Source: <URL canônica da issue>` para permitir reexecuções idempotentes.
+
+Uma feature que não puder ser explicada com evidência suficiente deve ser registrada como `status:needs-refinement` antes da execução, em vez de gerar uma tarefa de revisão vaga.
+
 ## 6. Bloqueios e Falhas
 
 Se a issue estiver incompleta, registre a menor pergunta necessária e marque `status:needs-refinement` ou `status:blocked`. Continue para a próxima issue pronta.
