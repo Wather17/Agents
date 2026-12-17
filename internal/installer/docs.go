@@ -26,7 +26,7 @@ func bootstrapDocs(targetPath string) (string, bool, error) {
 		}
 	}
 
-	content, err := templates.Read("files/" + index)
+	content, err := templates.Read(index)
 	if err != nil {
 		return "", false, err
 	}

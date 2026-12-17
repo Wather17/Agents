@@ -52,7 +52,7 @@ func TestUpgradeRecognizesHistoricalPromptsBesideAuthoredPrompts(t *testing.T) {
 			if err != nil || !exists || len(value.Agents) != 1 || value.Agents[0] != tc.agent {
 				t.Fatalf("unexpected manifest: %+v, %t, %v", value, exists, err)
 			}
-			want, err := templates.Read("files/" + tc.prompt)
+			want, err := templates.Read("AGENTS.md")
 			if err != nil {
 				t.Fatal(err)
 			}

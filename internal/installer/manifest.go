@@ -117,7 +117,7 @@ func inferLegacyManifest(targetPath string) (manifest, error) {
 		if err != nil {
 			return manifest{}, fmt.Errorf("reading legacy agent prompt %q: %w", path, err)
 		}
-		current, err := templates.Read("files/" + candidate.path)
+		current, err := templates.Read("AGENTS.md")
 		if err != nil {
 			return manifest{}, fmt.Errorf("reading embedded agent prompt %q: %w", candidate.path, err)
 		}

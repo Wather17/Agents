@@ -529,7 +529,7 @@ func TestUpgradeInstallsMissingAuxiliaryFilesForExistingAgents(t *testing.T) {
 	}{
 		{
 			name:           "gemini",
-			promptSource:   "files/GEMINI.md",
+			promptSource:   "AGENTS.md",
 			promptTarget:   "GEMINI.md",
 			missingTarget:  "AGENTS.md",
 			auxiliaryPaths: []string{".agents/skills/audit-issues/SKILL.md", ".agents/skills/refine-issues/SKILL.md", ".agents/skills/autonomous-batch/SKILL.md"},
@@ -537,7 +537,7 @@ func TestUpgradeInstallsMissingAuxiliaryFilesForExistingAgents(t *testing.T) {
 		},
 		{
 			name:           "opencode",
-			promptSource:   "files/AGENTS.md",
+			promptSource:   "AGENTS.md",
 			promptTarget:   "AGENTS.md",
 			missingTarget:  "GEMINI.md",
 			auxiliaryPaths: []string{".opencode/skill/audit-issues/SKILL.md", ".opencode/skill/refine-issues/SKILL.md", ".opencode/skill/autonomous-batch/SKILL.md"},
@@ -747,7 +747,7 @@ func TestUpgradeWithOptionsUpdatesSharedScriptOnceForMultipleAgents(t *testing.T
 		t.Fatalf("expected ten identical agent files to be skipped, got %d", len(skipped))
 	}
 
-	expected, err := templates.Read("files/sync-issues.sh")
+	expected, err := templates.Read("scripts/sync-issues.sh")
 	if err != nil {
 		t.Fatalf("failed to read sync-issues.sh template: %v", err)
 	}
@@ -806,7 +806,7 @@ func TestUpgradeWithOptionsDoesNothingWithoutAnAgent(t *testing.T) {
 
 func TestUpgradeWithOptionsSupportsLegacyPrompt(t *testing.T) {
 	target := t.TempDir()
-	prompt, err := templates.Read("files/GEMINI.md")
+	prompt, err := templates.Read("AGENTS.md")
 	if err != nil {
 		t.Fatalf("failed to read prompt template: %v", err)
 	}
@@ -828,7 +828,7 @@ func TestUpgradeWithOptionsSupportsLegacyPrompt(t *testing.T) {
 
 func TestUpgradeMigratesLegacyGitignoreEntriesPreservingCustomAndBackups(t *testing.T) {
 	target := t.TempDir()
-	prompt, err := templates.Read("files/AGENTS.md")
+	prompt, err := templates.Read("AGENTS.md")
 	if err != nil {
 		t.Fatalf("failed to read prompt template: %v", err)
 	}

@@ -15,7 +15,7 @@ import (
 
 func TestRunUpgradeContinuesWhenCLISelfUpdateFails(t *testing.T) {
 	target := t.TempDir()
-	prompt, err := templates.Read("files/GEMINI.md")
+	prompt, err := templates.Read("AGENTS.md")
 	if err != nil {
 		t.Fatalf("failed to read prompt template: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestRunUpgradeRelaunchesAfterSuccessfulSelfUpdate(t *testing.T) {
 
 func TestRunUpgradeWithForceSharedUpdatesSharedScript(t *testing.T) {
 	target := t.TempDir()
-	prompt, err := templates.Read("files/GEMINI.md")
+	prompt, err := templates.Read("AGENTS.md")
 	if err != nil {
 		t.Fatalf("failed to read prompt template: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestRunUpgradeWithForceSharedUpdatesSharedScript(t *testing.T) {
 		t.Fatalf("upgrade with --force-shared should succeed: %v", err)
 	}
 
-	expected, err := templates.Read("files/sync-issues.sh")
+	expected, err := templates.Read("scripts/sync-issues.sh")
 	if err != nil {
 		t.Fatalf("failed to read sync-issues.sh template: %v", err)
 	}
