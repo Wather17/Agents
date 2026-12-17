@@ -34,8 +34,8 @@ func TestFilesForGemini(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(files) != 6 {
-		t.Fatalf("expected 6 files, got %d", len(files))
+	if len(files) != 7 {
+		t.Fatalf("expected 7 files, got %d", len(files))
 	}
 
 	if files[0].TargetPath != "GEMINI.md" || files[0].Ignored || files[0].Shared || !files[0].Prompt {
@@ -54,8 +54,8 @@ func TestFilesForGemini(t *testing.T) {
 		t.Errorf("autonomous-batch SKILL.md should be tracked and managed, got %+v", files[3])
 	}
 
-	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored || !files[5].Shared {
-		t.Errorf("sync-issues.sh should be tracked and shared, got %+v", files[5])
+	if files[6].TargetPath != "scripts/sync-issues.sh" || files[6].Ignored || !files[6].Shared {
+		t.Errorf("sync-issues.sh should be tracked and shared, got %+v", files[6])
 	}
 }
 
@@ -77,8 +77,8 @@ func TestFilesForOpenCode(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(files) != 6 {
-		t.Fatalf("expected 6 files, got %d", len(files))
+	if len(files) != 7 {
+		t.Fatalf("expected 7 files, got %d", len(files))
 	}
 
 	if files[0].TargetPath != "AGENTS.md" || files[0].Ignored || files[0].Shared || !files[0].Prompt {
@@ -97,8 +97,8 @@ func TestFilesForOpenCode(t *testing.T) {
 		t.Errorf("autonomous-batch SKILL.md should be tracked and managed, got %+v", files[3])
 	}
 
-	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored || !files[5].Shared {
-		t.Errorf("sync-issues.sh should be tracked and shared, got %+v", files[5])
+	if files[6].TargetPath != "scripts/sync-issues.sh" || files[6].Ignored || !files[6].Shared {
+		t.Errorf("sync-issues.sh should be tracked and shared, got %+v", files[6])
 	}
 
 	entries, err := IgnoredEntries(OpenCode)
@@ -128,8 +128,8 @@ func TestFilesForCodexAndClaude(t *testing.T) {
 		if err != nil {
 			t.Fatalf("FilesFor(%s) returned an error: %v", tt.agent, err)
 		}
-		if len(files) != 6 {
-			t.Fatalf("FilesFor(%s) returned %d files, want 6", tt.agent, len(files))
+		if len(files) != 7 {
+			t.Fatalf("FilesFor(%s) returned %d files, want 7", tt.agent, len(files))
 		}
 		if files[0].TargetPath != tt.prompt || !files[0].Prompt {
 			t.Errorf("unexpected prompt for %s: %+v", tt.agent, files[0])
@@ -275,6 +275,45 @@ func TestPromptTemplatesContainUpstreamSyncRuleForSupportedAgents(t *testing.T) 
 			if !strings.Contains(prompt, expected) {
 				t.Errorf("%s prompt (%s) missing upstream sync rule %q", agent, promptPath, expected)
 			}
+		}
+	}
+}
+
+func TestSwarmAutonomousBatchSkillContractAndMapping(t *testing.T) {
+	for agent, target := range map[Agent]string{
+		Antigravity: ".agents/skills/swarm-autonomous-batch/SKILL.md",
+		Codex:       ".agents/skills/swarm-autonomous-batch/SKILL.md",
+		OpenCode:    ".opencode/skill/swarm-autonomous-batch/SKILL.md",
+		Claude:      ".claude/skills/swarm-autonomous-batch/SKILL.md",
+	} {
+		files, err := FilesFor(agent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(files, func(file File) bool {
+			return file.TargetPath == target && file.SourcePath == ".agents/skills/swarm-autonomous-batch/SKILL.md" && !file.Ignored && !file.Shared
+		}) {
+			t.Errorf("%s missing swarm-autonomous-batch mapping %s", agent, target)
+		}
+	}
+
+	data, err := Read(".agents/skills/swarm-autonomous-batch/SKILL.md")
+	if err != nil {
+		t.Fatalf("failed to read swarm-autonomous-batch skill: %v", err)
+	}
+	skill := string(data)
+	for _, expected := range []string{
+		"name: swarm-autonomous-batch",
+		"3 workers simultâneos",
+		"Clusters sequenciais",
+		"exclusivamente pelo Controller",
+		"Antigravity",
+		"Claude Code",
+		"OpenAI Codex",
+		"OpenCode",
+	} {
+		if !strings.Contains(skill, expected) {
+			t.Errorf("swarm-autonomous-batch skill missing %q", expected)
 		}
 	}
 }

@@ -61,14 +61,14 @@ Por padrão, o template `antigravity` é usado. `gemini` continua aceito como al
 - `GEMINI.md`, `AGENTS.md` ou `CLAUDE.md` — prompt de persona e workflow
 - Skills com frontmatter no formato `<nome>/SKILL.md`
   - antigravity/gemini e codex: `.agents/skills/<nome>/SKILL.md`
-  - opencode: `.opencode/skill/<nome>/SKILL.md` para as mesmas quatro skills (descoberta nativa pelo opencode)
+  - opencode: `.opencode/skill/<nome>/SKILL.md` para as mesmas cinco skills (descoberta nativa pelo opencode)
   - claude: `.claude/skills/<nome>/SKILL.md`
 - `scripts/sync-issues.sh` — script de sincronização de issues do GitHub
 - `.agent-init.json` — manifesto com schema versionado que registra os agentes instalados
 - Atualiza o `.gitignore` para ignorar apenas backups locais (`.agent-init-backups/`) e as issues sincronizadas (`issues/`), migrando entradas legadas de versões anteriores
 - Cria um commit com Conventional Commit
 
-O CLI distribui `refine-issues` para especificar tarefas, `audit-issues` para buscar problemas, `autonomous-batch` para executar a fila e `project-docs` para registrar informações verificadas junto ao código.
+O CLI distribui `refine-issues` para especificar tarefas, `audit-issues` para buscar problemas, `autonomous-batch` para executar a fila sequencialmente, `swarm-autonomous-batch` para coordenar execução paralela com subagentes/swarm e `project-docs` para registrar informações verificadas junto ao código.
 
 ### O que é commitado
 
@@ -184,6 +184,7 @@ O arquivo de prompt e a skill `autonomous-batch` orientam a IA a:
 - Fazer merge em `main` somente depois dos critérios de aceite, validação local e CI verde.
 - Bloquear issues incompletas sem interromper as demais do lote.
 - Continuar até não haver mais issues prontas.
+- `swarm-autonomous-batch`: coordena múltiplos workers com worktrees isolados e agrupamento de dependências (máximo padrão de 3 workers).
 
 ## Exemplos
 
