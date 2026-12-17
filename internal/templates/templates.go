@@ -4,10 +4,12 @@ package templates
 import (
 	"embed"
 	"fmt"
+
+	agents "github.com/Wather17/Agents"
 )
 
-//go:embed files/*
-var fs embed.FS
+//go:embed docs/README.md
+var docsFS embed.FS
 
 // Agent represents a supported AI agent configuration.
 type Agent string
@@ -56,45 +58,46 @@ type File struct {
 	Prompt bool
 }
 
+var skillNames = []string{
+	"audit-issues",
+	"refine-issues",
+	"autonomous-batch",
+	"project-docs",
+}
+
+func agentFiles(promptTarget, skillPrefix string) []File {
+	files := make([]File, 0, len(skillNames)+2)
+	files = append(files, File{
+		SourcePath: "AGENTS.md",
+		TargetPath: promptTarget,
+		Prompt:     true,
+	})
+	for _, name := range skillNames {
+		files = append(files, File{
+			SourcePath: ".agents/skills/" + name + "/SKILL.md",
+			TargetPath: skillPrefix + "/" + name + "/SKILL.md",
+		})
+	}
+	files = append(files, File{
+		SourcePath: "scripts/sync-issues.sh",
+		TargetPath: "scripts/sync-issues.sh",
+		Executable: true,
+		Shared:     true,
+	})
+	return files
+}
+
 // FilesFor returns the list of files to install for the given agent.
 func FilesFor(agent Agent) ([]File, error) {
 	switch agent {
 	case Antigravity:
-		return []File{
-			{SourcePath: "files/GEMINI.md", TargetPath: "GEMINI.md", Executable: false, Ignored: false, Prompt: true},
-			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".agents/skills/audit-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".agents/skills/refine-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".agents/skills/autonomous-batch/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".agents/skills/project-docs/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false, Shared: true},
-		}, nil
+		return agentFiles("GEMINI.md", ".agents/skills"), nil
 	case OpenCode:
-		return []File{
-			{SourcePath: "files/AGENTS.md", TargetPath: "AGENTS.md", Executable: false, Ignored: false, Prompt: true},
-			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".opencode/skill/audit-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".opencode/skill/refine-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".opencode/skill/autonomous-batch/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".opencode/skill/project-docs/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false, Shared: true},
-		}, nil
+		return agentFiles("AGENTS.md", ".opencode/skill"), nil
 	case Codex:
-		return []File{
-			{SourcePath: "files/AGENTS.md", TargetPath: "AGENTS.md", Executable: false, Ignored: false, Prompt: true},
-			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".agents/skills/audit-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".agents/skills/refine-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".agents/skills/autonomous-batch/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".agents/skills/project-docs/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false, Shared: true},
-		}, nil
+		return agentFiles("AGENTS.md", ".agents/skills"), nil
 	case Claude:
-		return []File{
-			{SourcePath: "files/AGENTS.md", TargetPath: "CLAUDE.md", Executable: false, Ignored: false, Prompt: true},
-			{SourcePath: "files/skills/audit-issues/SKILL.md", TargetPath: ".claude/skills/audit-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/refine-issues/SKILL.md", TargetPath: ".claude/skills/refine-issues/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/autonomous-batch/SKILL.md", TargetPath: ".claude/skills/autonomous-batch/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/skills/project-docs/SKILL.md", TargetPath: ".claude/skills/project-docs/SKILL.md", Executable: false, Ignored: false},
-			{SourcePath: "files/sync-issues.sh", TargetPath: "scripts/sync-issues.sh", Executable: true, Ignored: false, Shared: true},
-		}, nil
+		return agentFiles("CLAUDE.md", ".claude/skills"), nil
 	default:
 		return nil, fmt.Errorf("unsupported agent: %q", agent)
 	}
@@ -102,7 +105,10 @@ func FilesFor(agent Agent) ([]File, error) {
 
 // Read returns the content of an embedded file.
 func Read(sourcePath string) ([]byte, error) {
-	return fs.ReadFile(sourcePath)
+	if sourcePath == "docs/README.md" {
+		return docsFS.ReadFile(sourcePath)
+	}
+	return agents.Assets.ReadFile(sourcePath)
 }
 
 // IgnoredEntries returns the gitignore entries that should be added for the

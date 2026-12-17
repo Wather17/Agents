@@ -228,17 +228,18 @@ Se o diretório alvo não for um repositório git, o CLI ainda instala os arquiv
 
 ```text
 Agents/
+├── assets.go                  # Embed direto de AGENTS.md, skills e scripts/sync-issues.sh
 ├── cmd/agent-init/            # CLI e testes
 ├── internal/
 │   ├── git/                   # Operações Git
 │   ├── installer/             # Instalação e upgrade
 │   └── templates/
-│       ├── files/             # Prompts, skills e sincronizador embarcados
+│       ├── docs/README.md     # Índice inicial opcional para projetos sem docs/
 │       └── sync-issues_test.sh
-├── .agents/skills/            # Skills usadas pelo próprio Agents
+├── .agents/skills/            # Skills canônicas do framework
 ├── .github/workflows/         # CI e release
-├── scripts/sync-issues.sh     # Entrada local do sincronizador
-├── GEMINI.md
+├── scripts/sync-issues.sh     # Sincronizador canônico de issues
+├── AGENTS.md                  # Prompt canônico do framework
 └── go.mod
 ```
 
@@ -253,7 +254,7 @@ bash -n internal/templates/sync-issues_test.sh
 bash internal/templates/sync-issues_test.sh
 ```
 
-O sincronizador deste repositório chama a implementação de `internal/templates/files/sync-issues.sh`. O CLI instala uma cópia completa nos projetos que configura.
+Os arquivos na raiz (`AGENTS.md`, `.agents/skills/*/SKILL.md` e `scripts/sync-issues.sh`) são a fonte única embutida diretamente pelo `agent-init` via `assets.go`, sem cópias duplicadas.
 
 ### Cobertura Go
 
@@ -271,8 +272,8 @@ O total também aparece no resumo da CI. Execute `bash internal/templates/sync-i
 
 Para adicionar um novo template de agente:
 
-1. Adicione o arquivo de prompt em `internal/templates/files/` (ex: `CLAUDE.md`).
+1. Use o prompt canônico `AGENTS.md` (ou adicione um recurso dedicado em `assets.go` caso exija arquivo próprio).
 2. Declare o novo agente em `internal/templates/templates.go`.
-3. Declare os arquivos em `FilesFor()` e marque os caminhos locais com `Ignored`.
+3. Declare os arquivos em `FilesFor()` (`Shared: true` apenas para arquivos compartilhados preservados no `upgrade`).
 4. Adicione testes em `internal/templates/templates_test.go` e `internal/installer/installer_test.go`.
 5. Atualize este README com o novo template.

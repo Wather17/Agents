@@ -192,7 +192,7 @@ func TestProjectDocsMapping(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.ContainsFunc(files, func(file File) bool {
-			return file.TargetPath == path && file.SourcePath == "files/skills/project-docs/SKILL.md" && !file.Ignored && !file.Shared
+			return file.TargetPath == path && file.SourcePath == ".agents/skills/project-docs/SKILL.md" && !file.Ignored && !file.Shared
 		}) {
 			t.Errorf("%s missing platform skill %s", agent, path)
 		}
@@ -204,7 +204,7 @@ func TestProjectDocsMapping(t *testing.T) {
 }
 
 func TestRefineIssuesSkillContainsPlanModeContract(t *testing.T) {
-	data, err := Read("files/skills/refine-issues/SKILL.md")
+	data, err := Read(".agents/skills/refine-issues/SKILL.md")
 	if err != nil {
 		t.Fatalf("failed to read refine-issues skill: %v", err)
 	}
@@ -225,20 +225,18 @@ func TestRefineIssuesSkillContainsPlanModeContract(t *testing.T) {
 }
 
 func TestPromptTemplatesContainMemoryCommitAndWorktreeRules(t *testing.T) {
-	for _, path := range []string{"files/AGENTS.md", "files/GEMINI.md"} {
-		data, err := Read(path)
-		if err != nil {
-			t.Fatalf("failed to read %s: %v", path, err)
-		}
-		prompt := string(data)
-		for _, expected := range []string{
-			"swarm-autonomous-batch",
-			"Sempre que alterar o próprio arquivo de memória",
-			"faça o commit dessa alteração na branch atual",
-		} {
-			if !strings.Contains(prompt, expected) {
-				t.Errorf("%s missing expected rule %q", path, expected)
-			}
+	data, err := Read("AGENTS.md")
+	if err != nil {
+		t.Fatalf("failed to read AGENTS.md: %v", err)
+	}
+	prompt := string(data)
+	for _, expected := range []string{
+		"swarm-autonomous-batch",
+		"Sempre que alterar o próprio arquivo de memória",
+		"faça o commit dessa alteração na branch atual",
+	} {
+		if !strings.Contains(prompt, expected) {
+			t.Errorf("AGENTS.md missing expected rule %q", expected)
 		}
 	}
 }
