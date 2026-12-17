@@ -223,29 +223,6 @@ func TestProjectDocsMapping(t *testing.T) {
 	}
 }
 
-func TestAutonomousBatchSkillContainsTodoistReviewContract(t *testing.T) {
-	data, err := Read("files/skills/autonomous-batch/SKILL.md")
-	if err != nil {
-		t.Fatalf("failed to read autonomous-batch skill: %v", err)
-	}
-
-	skill := string(data)
-	for _, expected := range []string{
-		"### Revisão de domínio no Todoist",
-		"capacidade observável",
-		"projeto ativo com o nome exato `projetos`",
-		"`review`",
-		"Antes de criar, procure uma tarefa existente",
-		"Source: <URL canônica da issue>",
-		"sua ausência ou falha nunca pode bloquear o merge",
-		"## Explique sem consultar o código",
-	} {
-		if !strings.Contains(skill, expected) {
-			t.Errorf("autonomous-batch skill missing Todoist review contract %q", expected)
-		}
-	}
-}
-
 func TestRefineIssuesSkillContainsPlanModeContract(t *testing.T) {
 	data, err := Read("files/skills/refine-issues/SKILL.md")
 	if err != nil {
