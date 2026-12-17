@@ -880,3 +880,52 @@ func TestUpgradeMigratesLegacyGitignoreEntriesPreservingCustomAndBackups(t *test
 		}
 	}
 }
+
+func TestUpgradeAutoUpdatesUnmodifiedSharedScriptUsingTemplateHash(t *testing.T) {
+	target := t.TempDir()
+	if _, _, err := Install(Options{TargetPath: target, Agent: templates.Codex}); err != nil {
+		t.Fatalf("install failed: %v", err)
+	}
+
+	previousScript := []byte("#!/usr/bin/env bash\necho old template\n")
+	syncPath := filepath.Join(target, sharedSyncIssuesPath)
+	if err := os.WriteFile(syncPath, previousScript, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state, _, err := readManifest(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setTemplateHash(&state, sharedSyncIssuesPath, sha256Digest(previousScript))
+	if err := writeManifest(target, state); err != nil {
+		t.Fatal(err)
+	}
+
+	installed, _, err := Upgrade(target)
+	if err != nil {
+		t.Fatalf("upgrade should auto-update unmodified shared script: %v", err)
+	}
+	if len(installed) != 1 || installed[0].Path != syncPath {
+		t.Fatalf("expected %s to be auto-updated, got %+v", syncPath, installed)
+	}
+
+	expected, err := templates.Read(sharedSyncIssuesPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := os.ReadFile(syncPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(actual) != string(expected) {
+		t.Fatalf("expected auto-updated sync-issues.sh to match embedded template")
+	}
+
+	updatedState, _, err := readManifest(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := updatedState.TemplateHashes[sharedSyncIssuesPath], sha256Digest(expected); got != want {
+		t.Fatalf("updated templateHashes = %q, want %q", got, want)
+	}
+}

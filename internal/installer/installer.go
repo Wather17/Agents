@@ -43,13 +43,16 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 	}
 
 	type pendingFile struct {
+		file   templates.File
 		result Result
 		update preparedFile
 		mode   os.FileMode
+		digest string
 	}
 	pending := make([]pendingFile, 0, len(files))
 	installed = make([]Result, 0, len(files))
 	skipped = make([]Result, 0, len(files))
+	hashChanged := false
 
 	for _, file := range files {
 		content, err := templates.Read(file.SourcePath)
@@ -64,6 +67,9 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 			return installed, skipped, fmt.Errorf("checking file %q: %w", target, err)
 		}
 		if update.identical {
+			if file.Shared && setTemplateHash(&state, file.TargetPath, sha256Digest(content)) {
+				hashChanged = true
+			}
 			skipped = append(skipped, result)
 			continue
 		}
@@ -75,7 +81,11 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		if file.Executable {
 			mode = 0o755
 		}
-		pending = append(pending, pendingFile{result: result, update: update, mode: mode})
+		digest := ""
+		if file.Shared {
+			digest = sha256Digest(content)
+		}
+		pending = append(pending, pendingFile{file: file, result: result, update: update, mode: mode, digest: digest})
 	}
 
 	for _, file := range pending {
@@ -87,6 +97,9 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		if err != nil {
 			return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
 		}
+		if file.file.Shared && setTemplateHash(&state, file.file.TargetPath, file.digest) {
+			hashChanged = true
+		}
 		file.result.BackupPath = backup
 		installed = append(installed, file.result)
 	}
@@ -95,7 +108,7 @@ func Install(opts Options) (installed []Result, skipped []Result, err error) {
 		return installed, skipped, fmt.Errorf("updating .gitignore: %w", err)
 	}
 
-	manifestChanged := addManifestAgent(&state, opts.Agent)
+	manifestChanged := upgradeManifestSchema(&state) || addManifestAgent(&state, opts.Agent) || hashChanged
 	if !manifestExists || manifestChanged {
 		if err := writeManifest(opts.TargetPath, state); err != nil {
 			return installed, skipped, err
@@ -174,10 +187,17 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		}
 
 		for _, file := range agentFiles {
-			// Manage agent-owned files and, when explicitly requested, shared
-			// project files. Never process the same file twice across agents.
-			if (file.Shared && !opts.IncludeShared) || seen[file.TargetPath] {
+			if seen[file.TargetPath] {
 				continue
+			}
+			if file.Shared && !opts.IncludeShared {
+				autoUpdate, err := shouldAutoUpdateShared(targetPath, file, state.TemplateHashes)
+				if err != nil {
+					return installed, skipped, err
+				}
+				if !autoUpdate {
+					continue
+				}
 			}
 			seen[file.TargetPath] = true
 			files = append(files, file)
@@ -188,6 +208,7 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		}
 	}
 
+	manifestChanged := upgradeManifestSchema(&state)
 	for _, file := range files {
 		target := filepath.Join(targetPath, file.TargetPath)
 		content, err := templates.Read(file.SourcePath)
@@ -204,6 +225,9 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 			continue
 		}
 		if update.identical {
+			if file.Shared && setTemplateHash(&state, file.TargetPath, sha256Digest(content)) {
+				manifestChanged = true
+			}
 			skipped = append(skipped, Result{Path: target, Ignored: file.Ignored})
 			continue
 		}
@@ -219,16 +243,46 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		if err != nil {
 			return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
 		}
+		if file.Shared && setTemplateHash(&state, file.TargetPath, sha256Digest(content)) {
+			manifestChanged = true
+		}
 		installed = append(installed, Result{Path: target, Ignored: file.Ignored, BackupPath: backup})
 	}
 
-	if !manifestExists {
+	if !manifestExists || manifestChanged {
 		if err := writeManifest(targetPath, state); err != nil {
 			return installed, skipped, err
 		}
 	}
 
 	return installed, skipped, nil
+}
+
+func shouldAutoUpdateShared(targetPath string, file templates.File, hashes map[string]string) (bool, error) {
+	recorded, ok := hashes[file.TargetPath]
+	if !ok || recorded == "" {
+		return false, nil
+	}
+	embedded, err := templates.Read(file.SourcePath)
+	if err != nil {
+		return false, fmt.Errorf("reading embedded file %q: %w", file.SourcePath, err)
+	}
+	target := filepath.Join(targetPath, file.TargetPath)
+	data, err := os.ReadFile(target)
+	if os.IsNotExist(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading shared file %q: %w", target, err)
+	}
+	if sha256Digest(data) == sha256Digest(embedded) {
+		return false, nil
+	}
+	if sha256Digest(data) != recorded {
+		fmt.Fprintf(os.Stderr, "warning: skipping %s: locally modified (use --force-shared to overwrite)\n", target)
+		return false, nil
+	}
+	return true, nil
 }
 
 func fileExists(path string) (bool, error) {
