@@ -53,12 +53,22 @@ func main() {
 }
 
 func runUpgradeCommand() error {
-	var pathFlag = flag.String("path", ".", "Target repository path")
-	var noCommit = flag.Bool("no-commit", false, "Skip creating a git commit")
-	var forceShared = flag.Bool("force-shared", false, "Overwrite shared files such as scripts/sync-issues.sh")
-	noSelfUpdate := flag.Bool("no-self-update", false, "Apply templates using the installed executable")
+	var (
+		pathFlag     = flag.String("path", ".", "Target repository path")
+		noCommit     = flag.Bool("no-commit", false, "Skip creating a git commit")
+		forceShared  = flag.Bool("force-shared", false, "Overwrite shared files such as scripts/sync-issues.sh")
+		noSelfUpdate = flag.Bool("no-self-update", false, "Apply templates using the installed executable")
+		recursive    bool
+		depth        = flag.Int("depth", 3, "Maximum directory depth for --recursive discovery")
+		dryRun       = flag.Bool("dry-run", false, "Preview upgrade changes without modifying files or committing")
+	)
+	flag.BoolVar(&recursive, "recursive", false, "Recursively discover and upgrade Agents-managed repositories")
+	flag.BoolVar(&recursive, "r", false, "Shorthand for --recursive")
 	if err := flag.CommandLine.Parse(os.Args[2:]); err != nil {
 		return err
+	}
+	if recursive && *depth < 1 {
+		return fmt.Errorf("--depth must be at least 1 (got %d)", *depth)
 	}
 
 	absPath, err := filepath.Abs(*pathFlag)
@@ -77,25 +87,125 @@ func runUpgradeCommand() error {
 		}
 	}
 
-	fmt.Printf("Applying templates with agent-init %s.\n", version)
-	installed, skipped, err := installer.UpgradeWithOptions(absPath, installer.UpgradeOptions{
+	opts := installer.UpgradeOptions{
 		IncludeShared: *forceShared,
-	})
+		DryRun:        *dryRun,
+	}
+	if *dryRun {
+		fmt.Printf("Dry run: evaluating templates with agent-init %s.\n", version)
+	} else {
+		fmt.Printf("Applying templates with agent-init %s.\n", version)
+	}
+
+	if recursive {
+		return runRecursiveUpgrade(absPath, *depth, opts, *noCommit)
+	}
+	return runSingleUpgrade(absPath, opts, *noCommit)
+}
+
+func runSingleUpgrade(absPath string, opts installer.UpgradeOptions, noCommit bool) error {
+	installed, skipped, err := installer.UpgradeWithOptions(absPath, opts)
 	if err != nil {
 		return err
 	}
 
-	printResults(installed, skipped)
+	printUpgradeResults(installed, skipped, opts.DryRun)
 
-	if *noCommit {
+	if opts.DryRun {
+		return nil
+	}
+	if noCommit {
 		fmt.Println("Skipping git commit (--no-commit).")
 		return nil
 	}
-
 	if len(installed) == 0 && len(skipped) == 0 {
 		return nil
 	}
 	return commitIfNeeded(absPath, append(installed, skipped...))
+}
+
+func runRecursiveUpgrade(root string, maxDepth int, opts installer.UpgradeOptions, noCommit bool) error {
+	targets, err := installer.DiscoverTargets(root, maxDepth)
+	if err != nil {
+		return err
+	}
+	if len(targets) == 0 {
+		fmt.Printf("No Agents-managed repositories found under %s (depth %d).\n", root, maxDepth)
+		return nil
+	}
+
+	var updated, upToDate, skippedRepos, errored []string
+	for _, target := range targets {
+		fmt.Printf("\n==> %s\n", target)
+		if git.IsRepository(target) {
+			dirty, err := git.IsDirty(target)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error checking git status for %s: %v\n", target, err)
+				errored = append(errored, target)
+				continue
+			}
+			if dirty {
+				fmt.Printf("Skipped (dirty working tree): %s\n", target)
+				skippedRepos = append(skippedRepos, target)
+				continue
+			}
+		}
+
+		installed, skipped, err := installer.UpgradeWithOptions(target, opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error upgrading %s: %v\n", target, err)
+			errored = append(errored, target)
+			continue
+		}
+
+		printUpgradeResults(installed, skipped, opts.DryRun)
+
+		if !opts.DryRun {
+			if noCommit {
+				fmt.Println("Skipping git commit (--no-commit).")
+			} else if len(installed) > 0 || len(skipped) > 0 {
+				if err := commitIfNeeded(target, append(installed, skipped...)); err != nil {
+					fmt.Fprintf(os.Stderr, "error committing %s: %v\n", target, err)
+					errored = append(errored, target)
+					continue
+				}
+			}
+		}
+
+		if len(installed) > 0 {
+			updated = append(updated, target)
+		} else {
+			upToDate = append(upToDate, target)
+		}
+	}
+
+	fmt.Printf(
+		"\nSummary: %d updated, %d up-to-date, %d skipped, %d errors\n",
+		len(updated), len(upToDate), len(skippedRepos), len(errored),
+	)
+	if len(errored) > 0 {
+		return fmt.Errorf("recursive upgrade failed for %d repository(ies)", len(errored))
+	}
+	return nil
+}
+
+func printUpgradeResults(installed, skipped []installer.Result, dryRun bool) {
+	if !dryRun {
+		printResults(installed, skipped)
+		return
+	}
+	if len(installed) > 0 {
+		fmt.Println("Would install/update files:")
+		for _, r := range installed {
+			fmt.Printf("  - %s\n", r.Path)
+		}
+	}
+	if len(skipped) > 0 {
+		fmt.Println("Already up to date:")
+		for _, r := range skipped {
+			fmt.Printf("  - %s\n", r.Path)
+		}
+	}
 }
 
 func runInstall(agentName, targetPath string, force, skipCommit bool) error {

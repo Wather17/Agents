@@ -133,6 +133,8 @@ Codex e OpenCode compartilham um `AGENTS.md` independente do host, mas mantêm s
 | `agent-init update` | Atualiza o CLI para a última versão           |
 | `agent-init upgrade`| Verifica a versão do CLI e aplica os templates aos agentes instalados |
 | `agent-init upgrade --no-self-update` | Aplica os templates do executável instalado |
+| `agent-init upgrade --recursive` (`-r`) | Descobre e atualiza múltiplos repositórios gerenciados |
+| `agent-init upgrade --dry-run` | Simula o upgrade sem alterar arquivos nem commitar |
 | `agent-init version`| Exibe a versão e os metadados do build        |
 
 ### `agent-init upgrade`
@@ -219,7 +221,15 @@ agent-init upgrade
 
 # Atualizar prompts, skills e o sincronizador compartilhado
 agent-init upgrade --force-shared
+
+# Simular atualização em lote na pasta pai (profundidade padrão 3)
+agent-init upgrade --recursive --dry-run
+
+# Atualizar todos os repositórios gerenciados até profundidade 2
+agent-init upgrade -r --depth 2 --path ~/projetos
 ```
+
+No modo `--recursive` (`-r`), o CLI atualiza o próprio binário uma única vez, ignora `.git`, `node_modules`, `vendor`, `dist`, `.worktrees`, `.claude/worktrees` e worktrees secundários (`.git` como arquivo), pula repositórios de terceiros sem manifesto nem marcadores do framework e preserva sem alterar qualquer repositório com working tree suja.
 
 ## Repositórios que não são git
 

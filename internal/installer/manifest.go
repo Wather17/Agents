@@ -137,6 +137,10 @@ func writeManifest(targetPath string, value manifest) error {
 }
 
 func inferLegacyManifest(targetPath string) (manifest, error) {
+	return inferLegacyManifestWithOptions(targetPath, true)
+}
+
+func inferLegacyManifestWithOptions(targetPath string, warn bool) (manifest, error) {
 	value := manifest{Version: manifestVersion, Framework: manifestFramework}
 	legacyPrompts := []struct {
 		path       string
@@ -167,7 +171,7 @@ func inferLegacyManifest(targetPath string) (manifest, error) {
 			(candidate.agent != templates.Claude && matchesLegacyPrompt(normalized, candidate.v030Digest)) ||
 			hasManagedMemoryToken(normalized) {
 			addManifestAgent(&value, candidate.agent)
-		} else {
+		} else if warn {
 			fmt.Fprintf(os.Stderr, "warning: skipping %s: no matching Agents template or installed-agent manifest\n", path)
 		}
 	}

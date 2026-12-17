@@ -20,6 +20,7 @@ type Options struct {
 // UpgradeOptions controls which additional files are eligible for upgrade.
 type UpgradeOptions struct {
 	IncludeShared bool
+	DryRun        bool
 }
 
 // Result describes a file handled during installation.
@@ -156,8 +157,10 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		return installed, skipped, nil
 	}
 
-	if err := removeLegacySkills(targetPath); err != nil {
-		return installed, skipped, err
+	if !opts.DryRun {
+		if err := removeLegacySkills(targetPath); err != nil {
+			return installed, skipped, err
+		}
 	}
 
 	seen := make(map[string]bool)
@@ -203,8 +206,10 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 			files = append(files, file)
 		}
 
-		if err := ensureGitignore(targetPath, agent); err != nil {
-			return installed, skipped, fmt.Errorf("updating .gitignore: %w", err)
+		if !opts.DryRun {
+			if err := ensureGitignore(targetPath, agent); err != nil {
+				return installed, skipped, fmt.Errorf("updating .gitignore: %w", err)
+			}
 		}
 	}
 
@@ -236,20 +241,24 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		if file.Executable {
 			mode = 0o755
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return installed, skipped, fmt.Errorf("creating directory for %q: %w", target, err)
+		if !opts.DryRun {
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return installed, skipped, fmt.Errorf("creating directory for %q: %w", target, err)
+			}
+			backup, err := update.write(targetPath, target, mode)
+			if err != nil {
+				return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
+			}
+			if file.Shared && setTemplateHash(&state, file.TargetPath, sha256Digest(content)) {
+				manifestChanged = true
+			}
+			installed = append(installed, Result{Path: target, Ignored: file.Ignored, BackupPath: backup})
+		} else {
+			installed = append(installed, Result{Path: target, Ignored: file.Ignored})
 		}
-		backup, err := update.write(targetPath, target, mode)
-		if err != nil {
-			return installed, skipped, fmt.Errorf("writing file %q: %w", target, err)
-		}
-		if file.Shared && setTemplateHash(&state, file.TargetPath, sha256Digest(content)) {
-			manifestChanged = true
-		}
-		installed = append(installed, Result{Path: target, Ignored: file.Ignored, BackupPath: backup})
 	}
 
-	if !manifestExists || manifestChanged {
+	if !opts.DryRun && (!manifestExists || manifestChanged) {
 		if err := writeManifest(targetPath, state); err != nil {
 			return installed, skipped, err
 		}
