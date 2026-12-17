@@ -240,3 +240,41 @@ func TestPromptTemplatesContainMemoryCommitAndWorktreeRules(t *testing.T) {
 		}
 	}
 }
+
+func TestPromptTemplatesContainUpstreamSyncRuleForSupportedAgents(t *testing.T) {
+	for _, agent := range []Agent{Codex, OpenCode, Claude, Antigravity} {
+		files, err := FilesFor(agent)
+		if err != nil {
+			t.Fatalf("FilesFor(%s): %v", agent, err)
+		}
+		var promptPath string
+		for _, file := range files {
+			if file.Prompt {
+				promptPath = file.SourcePath
+				break
+			}
+		}
+		if promptPath == "" {
+			t.Fatalf("missing prompt file for %s", agent)
+		}
+		data, err := Read(promptPath)
+		if err != nil {
+			t.Fatalf("Read(%q): %v", promptPath, err)
+		}
+		prompt := string(data)
+		for _, expected := range []string{
+			"### Sincronização inicial com o upstream",
+			"git status --short --branch",
+			"@{upstream}",
+			"git rev-list --left-right --count HEAD...'@{upstream}'",
+			"git pull --ff-only --no-rebase",
+			"git rev-parse HEAD '@{upstream}'",
+			"detached HEAD",
+			"revisão fixa",
+		} {
+			if !strings.Contains(prompt, expected) {
+				t.Errorf("%s prompt (%s) missing upstream sync rule %q", agent, promptPath, expected)
+			}
+		}
+	}
+}
