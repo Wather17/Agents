@@ -25,8 +25,9 @@ func TestInstallFinishesDeferredCommit(t *testing.T) {
 	if err := runInstall("codex", target, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if files := runGit(t, target, "ls-files"); files != ".gitignore\nscripts/sync-issues.sh" {
-		t.Fatalf("unexpected tracked files: %q", files)
+	wantTracked := ".agent-init.json\n.agents/skills/audit-issues/SKILL.md\n.agents/skills/autonomous-batch/SKILL.md\n.agents/skills/project-docs/SKILL.md\n.agents/skills/refine-issues/SKILL.md\n.gitignore\nAGENTS.md\nscripts/sync-issues.sh"
+	if files := runGit(t, target, "ls-files"); files != wantTracked {
+		t.Fatalf("unexpected tracked files: %q, want %q", files, wantTracked)
 	}
 	committed := runGit(t, target, "rev-parse", "HEAD")
 	if err := runInstall("codex", target, false, false); err != nil {
@@ -80,8 +81,9 @@ func TestInstallRespectsProjectIgnoreForSharedScript(t *testing.T) {
 	if err := runInstall("codex", target, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if files := runGit(t, target, "ls-files"); files != ".gitignore" {
-		t.Fatalf("unexpected tracked files: %q", files)
+	wantTracked := ".agent-init.json\n.agents/skills/audit-issues/SKILL.md\n.agents/skills/autonomous-batch/SKILL.md\n.agents/skills/project-docs/SKILL.md\n.agents/skills/refine-issues/SKILL.md\n.gitignore\nAGENTS.md"
+	if files := runGit(t, target, "ls-files"); files != wantTracked {
+		t.Fatalf("unexpected tracked files: %q, want %q", files, wantTracked)
 	}
 }
 

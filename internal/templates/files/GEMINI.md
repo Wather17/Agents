@@ -52,7 +52,7 @@ Priorize nesta ordem:
 3. Menor risco e menor escopo quando as prioridades forem iguais.
 4. Ordem de criação mais antiga quando ainda houver empate.
 
-Não execute duas mudanças que possam editar o mesmo worktree em paralelo.
+Não execute duas mudanças que possam editar o mesmo worktree em paralelo. Execução paralela só é permitida com um worktree isolado por issue e coordenação explícita via `swarm-autonomous-batch`.
 
 ## 5. Desenvolvimento da Issue
 
@@ -89,6 +89,8 @@ Depois da validação local:
 5. Só faça merge se a CI estiver verde, não houver conflitos, não houver comentários pendentes e os critérios de aceite estiverem atendidos.
 6. Faça o merge conforme a skill `autonomous-batch` e confirme que a issue foi fechada.
 7. Atualize `origin/main` e aplique a limpeza segura da skill aos worktrees e branches do lote antes de continuar.
+
+Sempre que alterar o próprio arquivo de memória (`AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`), inclusive notas no bloco de memória local do projeto, faça o commit dessa alteração na branch atual junto com o trabalho em andamento (sem incluir secrets).
 
 ## 7. Autonomia e Paradas
 

@@ -157,7 +157,10 @@ func commitIfNeeded(absPath string, candidates []installer.Result) error {
 		return nil
 	}
 
-	paths := []string{filepath.Join(absPath, ".gitignore")}
+	paths := []string{
+		filepath.Join(absPath, ".gitignore"),
+		filepath.Join(absPath, ".agent-init.json"),
+	}
 	for _, result := range candidates {
 		if !result.Ignored {
 			paths = append(paths, result.Path)

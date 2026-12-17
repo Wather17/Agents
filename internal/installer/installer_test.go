@@ -57,9 +57,14 @@ func TestInstallCreatesFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf(".gitignore was not created: %v", err)
 	}
-	for _, entry := range []string{"GEMINI.md", "issues/", ".agents/skills/audit-issues/SKILL.md", ".agents/skills/refine-issues/SKILL.md", ".agents/skills/autonomous-batch/SKILL.md"} {
+	for _, entry := range []string{"/.agent-init-backups/", "/issues/"} {
 		if !strings.Contains(string(gitignore), entry) {
 			t.Errorf(".gitignore missing expected entry %q: %s", entry, gitignore)
+		}
+	}
+	for _, tracked := range []string{"GEMINI.md", ".agent-init.json", ".agents/skills/audit-issues/SKILL.md", ".agents/skills/refine-issues/SKILL.md", ".agents/skills/autonomous-batch/SKILL.md"} {
+		if strings.Contains(string(gitignore), tracked) {
+			t.Errorf(".gitignore should not ignore tracked file %q: %s", tracked, gitignore)
 		}
 	}
 }
@@ -181,7 +186,7 @@ func TestInstallSucceedsWithForce(t *testing.T) {
 func TestInstallDoesNotDuplicateGitignoreEntries(t *testing.T) {
 	target := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(target, ".gitignore"), []byte("# Regra local\n/custom.tmp\nGEMINI.md\nissues/\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(target, ".gitignore"), []byte("# Regra local\n/custom.tmp\n/.agent-init-backups/\n/issues/\n"), 0o644); err != nil {
 		t.Fatalf("failed to create .gitignore: %v", err)
 	}
 
@@ -194,12 +199,9 @@ func TestInstallDoesNotDuplicateGitignoreEntries(t *testing.T) {
 		t.Fatalf("failed to read .gitignore: %v", err)
 	}
 
-	if !strings.HasPrefix(string(gitignore), "# Regra local\n/custom.tmp\nGEMINI.md\nissues/\n") {
-		t.Fatalf("preexisting rules changed: %s", gitignore)
-	}
-	count := strings.Count(string(gitignore), "GEMINI.md")
-	if count != 1 {
-		t.Errorf("expected GEMINI.md once in .gitignore, found %d", count)
+	want := "# Regra local\n/custom.tmp\n/.agent-init-backups/\n/issues/\n"
+	if string(gitignore) != want {
+		t.Fatalf("gitignore changed unexpectedly: got %q, want %q", string(gitignore), want)
 	}
 }
 
@@ -214,10 +216,20 @@ func TestContainsLineHandlesCRLF(t *testing.T) {
 	}
 }
 
-func TestEnsureGitignorePreservesCRLF(t *testing.T) {
+func TestEnsureGitignorePreservesCRLFAndRemovesLegacyEntries(t *testing.T) {
 	target := t.TempDir()
 	gitignorePath := filepath.Join(target, ".gitignore")
-	if err := os.WriteFile(gitignorePath, []byte("GEMINI.md\r\nissues/\r\n"), 0o644); err != nil {
+	initial := strings.Join([]string{
+		"# Custom rule",
+		"/local.tmp",
+		"# AI agent configuration files",
+		"/.agent-init.json",
+		"GEMINI.md",
+		"/.agents/skills/audit-issues/SKILL.md",
+		"issues/",
+		"",
+	}, "\r\n")
+	if err := os.WriteFile(gitignorePath, []byte(initial), 0o644); err != nil {
 		t.Fatalf("failed to create CRLF .gitignore: %v", err)
 	}
 
@@ -230,17 +242,15 @@ func TestEnsureGitignorePreservesCRLF(t *testing.T) {
 		t.Fatalf("failed to read .gitignore: %v", err)
 	}
 	text := string(content)
-	for _, entry := range []string{
-		".agents/skills/audit-issues/SKILL.md",
-		".agents/skills/refine-issues/SKILL.md",
-		".agents/skills/autonomous-batch/SKILL.md",
-	} {
-		if !strings.Contains(text, entry+"\r\n") {
-			t.Errorf("expected %q to use CRLF line ending: %q", entry, text)
+	for _, want := range []string{"# Custom rule\r\n", "/local.tmp\r\n", "issues/\r\n", "/.agent-init-backups/\r\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("expected %q in CRLF .gitignore: %q", want, text)
 		}
 	}
-	if strings.Count(text, "GEMINI.md") != 1 {
-		t.Errorf("expected GEMINI.md once, got %d occurrences", strings.Count(text, "GEMINI.md"))
+	for _, removed := range []string{"GEMINI.md", ".agent-init.json", ".agents/skills/audit-issues/SKILL.md", "# AI agent configuration files", "# Synced GitHub issues"} {
+		if strings.Contains(text, removed) {
+			t.Errorf("expected legacy entry %q to be removed: %q", removed, text)
+		}
 	}
 }
 
@@ -283,9 +293,14 @@ func TestInstallCreatesOpenCodeFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf(".gitignore was not created: %v", err)
 	}
-	for _, entry := range []string{"AGENTS.md", "issues/", ".opencode/skill/audit-issues/SKILL.md", ".opencode/skill/refine-issues/SKILL.md", ".opencode/skill/autonomous-batch/SKILL.md"} {
+	for _, entry := range []string{"/.agent-init-backups/", "/issues/"} {
 		if !strings.Contains(string(gitignore), entry) {
 			t.Errorf(".gitignore missing expected entry %q: %s", entry, gitignore)
+		}
+	}
+	for _, tracked := range []string{"AGENTS.md", ".agent-init.json", ".opencode/skill/audit-issues/SKILL.md", ".opencode/skill/refine-issues/SKILL.md", ".opencode/skill/autonomous-batch/SKILL.md"} {
+		if strings.Contains(string(gitignore), tracked) {
+			t.Errorf(".gitignore should not ignore tracked file %q: %s", tracked, gitignore)
 		}
 	}
 }
@@ -408,18 +423,20 @@ func TestInstallMultipleAgents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to read .gitignore: %v", err)
 	}
-	for _, entry := range []string{
-		"GEMINI.md",
-		"AGENTS.md",
-		".agents/skills/audit-issues/SKILL.md",
-		".agents/skills/refine-issues/SKILL.md",
-		".agents/skills/autonomous-batch/SKILL.md",
-		".opencode/skill/audit-issues/SKILL.md",
-		".opencode/skill/refine-issues/SKILL.md",
-		".opencode/skill/autonomous-batch/SKILL.md",
-	} {
+	for _, entry := range []string{"/.agent-init-backups/", "/issues/"} {
 		if !strings.Contains(string(gitignore), entry) {
 			t.Errorf(".gitignore missing expected entry %q: %s", entry, gitignore)
+		}
+	}
+	for _, tracked := range []string{
+		"GEMINI.md",
+		"AGENTS.md",
+		".agent-init.json",
+		".agents/skills/audit-issues/SKILL.md",
+		".opencode/skill/audit-issues/SKILL.md",
+	} {
+		if strings.Contains(string(gitignore), tracked) {
+			t.Errorf(".gitignore should not ignore tracked file %q: %s", tracked, gitignore)
 		}
 	}
 }
@@ -485,8 +502,8 @@ func TestUpgradeUpdatesSkillAndAgent(t *testing.T) {
 		t.Fatalf("expected 3 updated files, got %d", len(installed))
 	}
 	for _, r := range installed {
-		if r.Ignored != true {
-			t.Errorf("updated file %s should be marked as ignored", r.Path)
+		if r.Ignored != false {
+			t.Errorf("updated file %s should be tracked (Ignored=false)", r.Path)
 		}
 		content, err := os.ReadFile(r.Path)
 		if err != nil {
@@ -516,7 +533,7 @@ func TestUpgradeInstallsMissingAuxiliaryFilesForExistingAgents(t *testing.T) {
 			promptTarget:   "GEMINI.md",
 			missingTarget:  "AGENTS.md",
 			auxiliaryPaths: []string{".agents/skills/audit-issues/SKILL.md", ".agents/skills/refine-issues/SKILL.md", ".agents/skills/autonomous-batch/SKILL.md"},
-			ignoredEntries: []string{"GEMINI.md", ".agents/skills/audit-issues/SKILL.md", ".agents/skills/refine-issues/SKILL.md", ".agents/skills/autonomous-batch/SKILL.md", "issues/"},
+			ignoredEntries: []string{"/.agent-init-backups/", "/issues/"},
 		},
 		{
 			name:           "opencode",
@@ -524,7 +541,7 @@ func TestUpgradeInstallsMissingAuxiliaryFilesForExistingAgents(t *testing.T) {
 			promptTarget:   "AGENTS.md",
 			missingTarget:  "GEMINI.md",
 			auxiliaryPaths: []string{".opencode/skill/audit-issues/SKILL.md", ".opencode/skill/refine-issues/SKILL.md", ".opencode/skill/autonomous-batch/SKILL.md"},
-			ignoredEntries: []string{"AGENTS.md", ".opencode/skill/audit-issues/SKILL.md", ".opencode/skill/refine-issues/SKILL.md", ".opencode/skill/autonomous-batch/SKILL.md", "issues/"},
+			ignoredEntries: []string{"/.agent-init-backups/", "/issues/"},
 		},
 	}
 
@@ -806,5 +823,60 @@ func TestUpgradeWithOptionsSupportsLegacyPrompt(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(target, sharedSyncIssuesPath)); err != nil {
 		t.Fatalf("shared sync-issues.sh was not created: %v", err)
+	}
+}
+
+func TestUpgradeMigratesLegacyGitignoreEntriesPreservingCustomAndBackups(t *testing.T) {
+	target := t.TempDir()
+	prompt, err := templates.Read("files/AGENTS.md")
+	if err != nil {
+		t.Fatalf("failed to read prompt template: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "AGENTS.md"), prompt, 0o644); err != nil {
+		t.Fatalf("failed to create AGENTS.md: %v", err)
+	}
+	if err := writeManifest(target, manifest{Version: manifestVersion, Agents: []templates.Agent{templates.Codex}}); err != nil {
+		t.Fatalf("failed to write manifest: %v", err)
+	}
+
+	legacyGitignore := strings.Join([]string{
+		"/dist/",
+		"",
+		"# AI agent configuration files",
+		"/.agent-init.json",
+		"/.agent-init-backups/",
+		"/AGENTS.md",
+		"/.agents/skills/audit-issues/SKILL.md",
+		"/.agents/skills/refine-issues/SKILL.md",
+		"/.agents/skills/autonomous-batch/SKILL.md",
+		"/.agents/skills/project-docs/SKILL.md",
+		"",
+		"# Synced GitHub issues",
+		"/issues/",
+		"",
+	}, "\n")
+	gitignorePath := filepath.Join(target, ".gitignore")
+	if err := os.WriteFile(gitignorePath, []byte(legacyGitignore), 0o644); err != nil {
+		t.Fatalf("failed to write legacy .gitignore: %v", err)
+	}
+
+	if _, _, err := Upgrade(target); err != nil {
+		t.Fatalf("upgrade should migrate legacy .gitignore: %v", err)
+	}
+
+	updated, err := os.ReadFile(gitignorePath)
+	if err != nil {
+		t.Fatalf("failed to read migrated .gitignore: %v", err)
+	}
+	text := string(updated)
+	for _, keep := range []string{"/dist/\n", "/.agent-init-backups/\n", "# Synced GitHub issues\n", "/issues/\n"} {
+		if !strings.Contains(text, keep) {
+			t.Errorf("migrated .gitignore missing %q: %q", keep, text)
+		}
+	}
+	for _, remove := range []string{"# AI agent configuration files", ".agent-init.json", "AGENTS.md", ".agents/skills/"} {
+		if strings.Contains(text, remove) {
+			t.Errorf("migrated .gitignore should not contain %q: %q", remove, text)
+		}
 	}
 }

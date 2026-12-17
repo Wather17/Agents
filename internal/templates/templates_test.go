@@ -38,24 +38,24 @@ func TestFilesForGemini(t *testing.T) {
 		t.Fatalf("expected 6 files, got %d", len(files))
 	}
 
-	if files[0].TargetPath != "GEMINI.md" || !files[0].Ignored || !files[0].Prompt {
-		t.Errorf("GEMINI.md should be ignored, got %+v", files[0])
+	if files[0].TargetPath != "GEMINI.md" || files[0].Ignored || files[0].Shared || !files[0].Prompt {
+		t.Errorf("GEMINI.md should be tracked and managed, got %+v", files[0])
 	}
 
-	if files[1].TargetPath != ".agents/skills/audit-issues/SKILL.md" || !files[1].Ignored || files[1].Prompt {
-		t.Errorf("audit-issues SKILL.md should be ignored, got %+v", files[1])
+	if files[1].TargetPath != ".agents/skills/audit-issues/SKILL.md" || files[1].Ignored || files[1].Shared || files[1].Prompt {
+		t.Errorf("audit-issues SKILL.md should be tracked and managed, got %+v", files[1])
 	}
 
-	if files[2].TargetPath != ".agents/skills/refine-issues/SKILL.md" || !files[2].Ignored || files[2].Prompt {
-		t.Errorf("refine-issues SKILL.md should be ignored, got %+v", files[2])
+	if files[2].TargetPath != ".agents/skills/refine-issues/SKILL.md" || files[2].Ignored || files[2].Shared || files[2].Prompt {
+		t.Errorf("refine-issues SKILL.md should be tracked and managed, got %+v", files[2])
 	}
 
-	if files[3].TargetPath != ".agents/skills/autonomous-batch/SKILL.md" || !files[3].Ignored || files[3].Prompt {
-		t.Errorf("autonomous-batch SKILL.md should be ignored, got %+v", files[3])
+	if files[3].TargetPath != ".agents/skills/autonomous-batch/SKILL.md" || files[3].Ignored || files[3].Shared || files[3].Prompt {
+		t.Errorf("autonomous-batch SKILL.md should be tracked and managed, got %+v", files[3])
 	}
 
-	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored {
-		t.Errorf("sync-issues.sh should not be ignored, got %+v", files[5])
+	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored || !files[5].Shared {
+		t.Errorf("sync-issues.sh should be tracked and shared, got %+v", files[5])
 	}
 }
 
@@ -81,24 +81,24 @@ func TestFilesForOpenCode(t *testing.T) {
 		t.Fatalf("expected 6 files, got %d", len(files))
 	}
 
-	if files[0].TargetPath != "AGENTS.md" || !files[0].Ignored || !files[0].Prompt {
-		t.Errorf("AGENTS.md should be ignored, got %+v", files[0])
+	if files[0].TargetPath != "AGENTS.md" || files[0].Ignored || files[0].Shared || !files[0].Prompt {
+		t.Errorf("AGENTS.md should be tracked and managed, got %+v", files[0])
 	}
 
-	if files[1].TargetPath != ".opencode/skill/audit-issues/SKILL.md" || !files[1].Ignored || files[1].Prompt {
-		t.Errorf("audit-issues SKILL.md should be ignored, got %+v", files[1])
+	if files[1].TargetPath != ".opencode/skill/audit-issues/SKILL.md" || files[1].Ignored || files[1].Shared || files[1].Prompt {
+		t.Errorf("audit-issues SKILL.md should be tracked and managed, got %+v", files[1])
 	}
 
-	if files[2].TargetPath != ".opencode/skill/refine-issues/SKILL.md" || !files[2].Ignored || files[2].Prompt {
-		t.Errorf("refine-issues SKILL.md should be ignored, got %+v", files[2])
+	if files[2].TargetPath != ".opencode/skill/refine-issues/SKILL.md" || files[2].Ignored || files[2].Shared || files[2].Prompt {
+		t.Errorf("refine-issues SKILL.md should be tracked and managed, got %+v", files[2])
 	}
 
-	if files[3].TargetPath != ".opencode/skill/autonomous-batch/SKILL.md" || !files[3].Ignored || files[3].Prompt {
-		t.Errorf("autonomous-batch SKILL.md should be ignored, got %+v", files[3])
+	if files[3].TargetPath != ".opencode/skill/autonomous-batch/SKILL.md" || files[3].Ignored || files[3].Shared || files[3].Prompt {
+		t.Errorf("autonomous-batch SKILL.md should be tracked and managed, got %+v", files[3])
 	}
 
-	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored {
-		t.Errorf("sync-issues.sh should not be ignored, got %+v", files[5])
+	if files[5].TargetPath != "scripts/sync-issues.sh" || files[5].Ignored || !files[5].Shared {
+		t.Errorf("sync-issues.sh should be tracked and shared, got %+v", files[5])
 	}
 
 	entries, err := IgnoredEntries(OpenCode)
@@ -106,15 +106,11 @@ func TestFilesForOpenCode(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	found := false
-	for _, entry := range entries {
-		if entry == "/AGENTS.md" {
-			found = true
-			break
-		}
+	if !slices.Contains(entries, "/issues/") || !slices.Contains(entries, "/.agent-init-backups/") {
+		t.Errorf("expected /issues/ and /.agent-init-backups/ in ignored entries, got %v", entries)
 	}
-	if !found {
-		t.Errorf("expected /AGENTS.md in ignored entries, got %v", entries)
+	if slices.Contains(entries, "/AGENTS.md") {
+		t.Errorf("AGENTS.md should not be in ignored entries, got %v", entries)
 	}
 }
 
@@ -144,40 +140,24 @@ func TestFilesForCodexAndClaude(t *testing.T) {
 	}
 }
 
-func TestIgnoredEntriesIncludeSkillAndAgent(t *testing.T) {
-	expectedByAgent := map[Agent][]string{
-		Gemini: {
-			"/GEMINI.md",
-			"/.agents/skills/audit-issues/SKILL.md",
-			"/.agents/skills/refine-issues/SKILL.md",
-			"/.agents/skills/autonomous-batch/SKILL.md",
-			"/issues/",
-		},
-		OpenCode: {
-			"/AGENTS.md",
-			"/.opencode/skill/audit-issues/SKILL.md",
-			"/.opencode/skill/refine-issues/SKILL.md",
-			"/.opencode/skill/autonomous-batch/SKILL.md",
-			"/issues/",
-		},
-	}
-
-	for agent, expected := range expectedByAgent {
+func TestIgnoredEntriesOnlyIgnoreBackupsAndIssues(t *testing.T) {
+	for _, agent := range []Agent{Gemini, OpenCode, Codex, Claude} {
 		entries, err := IgnoredEntries(agent)
 		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
+			t.Fatalf("unexpected error for %s: %v", agent, err)
 		}
-
-		for _, want := range expected {
-			found := false
-			for _, entry := range entries {
-				if entry == want {
-					found = true
-					break
-				}
-			}
-			if !found {
+		for _, want := range []string{"/.agent-init-backups/", "/issues/"} {
+			if !slices.Contains(entries, want) {
 				t.Errorf("expected %q in ignored entries for %s, got %v", want, agent, entries)
+			}
+		}
+		legacy, err := LegacyIgnoredEntries(agent)
+		if err != nil {
+			t.Fatalf("unexpected legacy error for %s: %v", agent, err)
+		}
+		for _, unignored := range legacy {
+			if slices.Contains(entries, unignored) {
+				t.Errorf("legacy entry %q should no longer be ignored for %s", unignored, agent)
 			}
 		}
 	}
@@ -212,13 +192,13 @@ func TestProjectDocsMapping(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.ContainsFunc(files, func(file File) bool {
-			return file.TargetPath == path && file.SourcePath == "files/skills/project-docs/SKILL.md" && file.Ignored
+			return file.TargetPath == path && file.SourcePath == "files/skills/project-docs/SKILL.md" && !file.Ignored && !file.Shared
 		}) {
 			t.Errorf("%s missing platform skill %s", agent, path)
 		}
-		rules, err := IgnoredEntries(agent)
-		if err != nil || !slices.Contains(rules, "/"+path) {
-			t.Errorf("%s missing scoped ignore for %s: %v", agent, path, err)
+		legacy, err := LegacyIgnoredEntries(agent)
+		if err != nil || !slices.Contains(legacy, "/"+path) {
+			t.Errorf("%s missing legacy ignore entry for %s: %v", agent, path, err)
 		}
 	}
 }
@@ -240,6 +220,25 @@ func TestRefineIssuesSkillContainsPlanModeContract(t *testing.T) {
 	} {
 		if !strings.Contains(skill, expected) {
 			t.Errorf("refine-issues skill missing plan-mode contract %q", expected)
+		}
+	}
+}
+
+func TestPromptTemplatesContainMemoryCommitAndWorktreeRules(t *testing.T) {
+	for _, path := range []string{"files/AGENTS.md", "files/GEMINI.md"} {
+		data, err := Read(path)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", path, err)
+		}
+		prompt := string(data)
+		for _, expected := range []string{
+			"swarm-autonomous-batch",
+			"Sempre que alterar o próprio arquivo de memória",
+			"faça o commit dessa alteração na branch atual",
+		} {
+			if !strings.Contains(prompt, expected) {
+				t.Errorf("%s missing expected rule %q", path, expected)
+			}
 		}
 	}
 }
