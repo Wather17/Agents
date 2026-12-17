@@ -36,6 +36,18 @@ func IsIgnored(path, file string) (bool, error) {
 	return true, nil
 }
 
+// IsDirty reports whether the repository at path has any staged, unstaged, or
+// untracked changes.
+func IsDirty(path string) (bool, error) {
+	cmd := exec.Command("git", "status", "--porcelain", "--untracked-files=all")
+	cmd.Dir = path
+	out, err := cmd.Output()
+	if err != nil {
+		return false, fmt.Errorf("running git status: %w", err)
+	}
+	return len(strings.TrimSpace(string(out))) > 0, nil
+}
+
 // HasChanges returns true if any of the given paths has uncommitted changes.
 func HasChanges(path string, files []string) (bool, error) {
 	if len(files) == 0 {

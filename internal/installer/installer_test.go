@@ -929,3 +929,38 @@ func TestUpgradeAutoUpdatesUnmodifiedSharedScriptUsingTemplateHash(t *testing.T)
 		t.Fatalf("updated templateHashes = %q, want %q", got, want)
 	}
 }
+
+func TestUpgradeDryRunDoesNotModifyFiles(t *testing.T) {
+	target := t.TempDir()
+	if _, _, err := Install(Options{TargetPath: target, Agent: templates.Codex}); err != nil {
+		t.Fatal(err)
+	}
+
+	skillPath := filepath.Join(target, ".agents", "skills", "audit-issues", "SKILL.md")
+	if err := os.WriteFile(skillPath, []byte("outdated skill"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	legacyPath := filepath.Join(target, ".agents", "skills", "refine-issues.md")
+	if err := os.WriteFile(legacyPath, []byte("legacy"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	installed, skipped, err := UpgradeWithOptions(target, UpgradeOptions{DryRun: true})
+	if err != nil {
+		t.Fatalf("dry-run upgrade failed: %v", err)
+	}
+	if len(installed) != 1 || installed[0].Path != skillPath {
+		t.Fatalf("expected 1 would-update file (%s), got %+v", skillPath, installed)
+	}
+	if len(skipped) != 5 {
+		t.Fatalf("expected 5 skipped files, got %d", len(skipped))
+	}
+
+	data, err := os.ReadFile(skillPath)
+	if err != nil || string(data) != "outdated skill" {
+		t.Fatalf("dry-run modified skill on disk: %q, %v", data, err)
+	}
+	if _, err := os.Stat(legacyPath); err != nil {
+		t.Fatalf("dry-run removed legacy skill file: %v", err)
+	}
+}

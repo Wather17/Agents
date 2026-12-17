@@ -80,3 +80,25 @@ func TestCommit(t *testing.T) {
 		t.Errorf("commit message not found in log: %s", out)
 	}
 }
+
+func TestIsDirty(t *testing.T) {
+	tmp := t.TempDir()
+	if err := exec.Command("git", "init", "-q", tmp).Run(); err != nil {
+		t.Fatalf("failed to init git repo: %v", err)
+	}
+	dirty, err := IsDirty(tmp)
+	if err != nil {
+		t.Fatalf("IsDirty failed: %v", err)
+	}
+	if dirty {
+		t.Fatal("empty repo should not be dirty")
+	}
+
+	if err := os.WriteFile(filepath.Join(tmp, "untracked.txt"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dirty, err = IsDirty(tmp)
+	if err != nil || !dirty {
+		t.Fatalf("expected dirty repo with untracked file, got dirty=%v err=%v", dirty, err)
+	}
+}
