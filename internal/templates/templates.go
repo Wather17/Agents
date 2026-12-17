@@ -62,6 +62,7 @@ var skillNames = []string{
 	"audit-issues",
 	"refine-issues",
 	"autonomous-batch",
+	"swarm-autonomous-batch",
 	"project-docs",
 }
 

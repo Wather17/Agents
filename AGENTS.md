@@ -123,6 +123,7 @@ Ao parar, registre o motivo na issue/PR, indique exatamente o que foi investigad
 - `refine-issues`: entrevista interativa que transforma ideias do usuário em issues prontas.
 - `audit-issues`: auditoria autônoma do repositório que cria issues de QA sem diálogo.
 - `autonomous-batch`: organiza e executa a fila de issues com os gates deste arquivo.
+- `swarm-autonomous-batch`: coordena a execução paralela da fila entre workers com worktrees isolados e merge serializado.
 - `project-docs`: verifica o que vale registrar na documentação e onde registrar.
 
 ## Memória local do projeto

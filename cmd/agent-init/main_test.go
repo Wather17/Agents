@@ -164,7 +164,7 @@ func TestRunInstallCommitsOnlyManagedFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 			files := runGit(t, target, "show", "--format=", "--name-only", "HEAD")
-			wantFiles := ".agent-init.json\n.agents/skills/audit-issues/SKILL.md\n.agents/skills/autonomous-batch/SKILL.md\n.agents/skills/project-docs/SKILL.md\n.agents/skills/refine-issues/SKILL.md\n.gitignore\nAGENTS.md\ndocs/README.md\nscripts/sync-issues.sh"
+			wantFiles := ".agent-init.json\n.agents/skills/audit-issues/SKILL.md\n.agents/skills/autonomous-batch/SKILL.md\n.agents/skills/project-docs/SKILL.md\n.agents/skills/refine-issues/SKILL.md\n.agents/skills/swarm-autonomous-batch/SKILL.md\n.gitignore\nAGENTS.md\ndocs/README.md\nscripts/sync-issues.sh"
 			if files != wantFiles {
 				t.Fatalf("unexpected committed files: %q, want %q", files, wantFiles)
 			}
