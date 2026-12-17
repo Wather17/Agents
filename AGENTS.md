@@ -16,11 +16,22 @@ As informações da pasta `issues/` são um cache local. O GitHub é a fonte de 
 ## 2. Segurança e Limites
 
 - Nunca use `git reset --hard`, `git checkout --`, force push ou comandos que descartem alterações sem autorização explícita.
-- Antes de iniciar, execute `git status --short`. Se houver alterações que não pertencem à issue atual, não as sobrescreva nem faça stash automaticamente.
+- Antes de iniciar, execute `git status --short --branch` (verificando alterações preparadas, não preparadas e não rastreadas). Se houver alterações que não pertencem à issue atual, não as sobrescreva nem faça stash automaticamente.
 - Trabalhe somente no escopo da issue. Um problema descoberto fora do escopo deve virar uma nova issue, não uma expansão silenciosa da atual.
 - Não altere credenciais, secrets, permissões, dados de produção ou integrações externas sem instrução explícita.
 - Não invente requisitos. Consulte o repositório, o histórico e a discussão da issue antes de perguntar.
 - Se uma decisão puder causar quebra de compatibilidade, migração destrutiva, custo externo ou risco de segurança, pare e peça orientação.
+
+### Sincronização inicial com o upstream
+
+Antes de editar código ou iniciar uma tarefa nova (respeitando uma revisão fixa quando solicitada pelo usuário):
+
+1. Confira `git status --short --branch`, a branch atual e o `@{upstream}` rastreado (sem presumir `origin/main`).
+2. Execute `git fetch --prune` e compare `git rev-list --left-right --count HEAD...'@{upstream}'` quando houver upstream.
+3. Em branch base limpa e alinhada ou apenas atrás do upstream, atualize com `git pull --ff-only --no-rebase` e confirme `git rev-parse HEAD '@{upstream}'` antes de editar.
+4. Em checkout sujo, `detached HEAD`, sem upstream, adiantado ou divergente: nunca force atualização, troque de branch ou execute stash, reset, rebase ou merge automático; reporte o estado. Para trabalho novo, se seguro, crie um worktree isolado sobre a referência remota atualizada após o fetch preservando o checkout original.
+5. Se o remoto estiver indisponível, registre que a base não foi verificada e não parta de base potencialmente velha para mudanças novas sem direção explícita.
+6. Para trabalho retomado ou em lote (`autonomous-batch`), preserve a branch em andamento e as regras de worktree, sem aplicar `pull` da base sobre uma branch de feature.
 
 ## 3. Issue Pronta
 
