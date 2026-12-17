@@ -88,3 +88,30 @@ func readLegacyFixture(t *testing.T, prompt string) []byte {
 	}
 	return data
 }
+
+func TestUpgradeRecognizesManagedPromptWithMemoryTokenAndCustomNotes(t *testing.T) {
+	target := t.TempDir()
+	prompt, err := templates.Read("AGENTS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	custom := bytes.Replace(
+		prompt,
+		[]byte(memoryStart+"\n"+memoryEnd),
+		[]byte(memoryStart+"\n- Projeto usa PostgreSQL 16 na porta 5433.\n"+memoryEnd),
+		1,
+	)
+	writeUpgradeFixture(t, target, "CLAUDE.md", custom)
+
+	if _, _, err := Upgrade(target); err != nil {
+		t.Fatalf("upgrade failed: %v", err)
+	}
+	state, exists, err := readManifest(target)
+	if err != nil || !exists || len(state.Agents) != 1 || state.Agents[0] != templates.Claude {
+		t.Fatalf("expected claude manifest inferred from memory token, got %+v, exists=%v, err=%v", state, exists, err)
+	}
+	updated, err := os.ReadFile(filepath.Join(target, "CLAUDE.md"))
+	if err != nil || !bytes.Contains(updated, []byte("PostgreSQL 16 na porta 5433")) {
+		t.Fatalf("expected custom project memory preserved, got %q, %v", updated, err)
+	}
+}

@@ -148,7 +148,7 @@ O que ele faz:
 - Atualiza os prompts e arquivos auxiliares já existentes no repo
 - Instala as skills ausentes dos agentes registrados em `.agent-init.json` quando o prompt correspondente existe
 - Não instala um novo template de agente (`GEMINI.md`, `AGENTS.md` ou `CLAUDE.md`)
-- Não sobrescreve `scripts/sync-issues.sh` por padrão, preservando customizações locais
+- Atualiza `scripts/sync-issues.sh` automaticamente quando o arquivo não foi alterado localmente (comparando com o hash em `.agent-init.json` v2); se houver edição local ou ausência de hash prévio, preserva e exige `--force-shared`
 - Atualiza o `.gitignore` e cria um commit se for um repo git
 
 Para atualizar também o arquivo compartilhado `scripts/sync-issues.sh` em uma única operação, use:

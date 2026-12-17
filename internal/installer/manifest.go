@@ -13,13 +13,17 @@ import (
 )
 
 const (
-	manifestFilename = ".agent-init.json"
-	manifestVersion  = 1
+	manifestFilename  = ".agent-init.json"
+	manifestFramework = "Wather17/Agents"
+	manifestVersion   = 2
+	legacyManifestV1  = 1
 )
 
 type manifest struct {
-	Version int               `json:"version"`
-	Agents  []templates.Agent `json:"agents"`
+	Version        int               `json:"version"`
+	Framework      string            `json:"framework,omitempty"`
+	Agents         []templates.Agent `json:"agents"`
+	TemplateHashes map[string]string `json:"templateHashes,omitempty"`
 }
 
 func readManifest(targetPath string) (manifest, bool, error) {
@@ -27,7 +31,7 @@ func readManifest(targetPath string) (manifest, bool, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return manifest{Version: manifestVersion}, false, nil
+			return manifest{Version: manifestVersion, Framework: manifestFramework}, false, nil
 		}
 		return manifest{}, false, fmt.Errorf("reading agent manifest: %w", err)
 	}
@@ -44,8 +48,11 @@ func readManifest(targetPath string) (manifest, bool, error) {
 }
 
 func validateManifest(value manifest) error {
-	if value.Version != manifestVersion {
+	if value.Version != legacyManifestV1 && value.Version != manifestVersion {
 		return fmt.Errorf("unsupported %s version %d (expected %d)", manifestFilename, value.Version, manifestVersion)
+	}
+	if value.Version == manifestVersion && value.Framework != "" && value.Framework != manifestFramework {
+		return fmt.Errorf("unsupported %s framework %q", manifestFilename, value.Framework)
 	}
 	for _, agent := range value.Agents {
 		parsed, err := templates.ParseAgent(string(agent))
@@ -84,7 +91,39 @@ func addManifestAgent(value *manifest, agent templates.Agent) bool {
 	return true
 }
 
+func setTemplateHash(value *manifest, path, digest string) bool {
+	if digest == "" {
+		return false
+	}
+	if value.TemplateHashes == nil {
+		value.TemplateHashes = make(map[string]string)
+	}
+	if value.TemplateHashes[path] == digest {
+		return false
+	}
+	value.TemplateHashes[path] = digest
+	return true
+}
+
+func upgradeManifestSchema(value *manifest) bool {
+	changed := false
+	if value.Version != manifestVersion {
+		value.Version = manifestVersion
+		changed = true
+	}
+	if value.Framework != manifestFramework {
+		value.Framework = manifestFramework
+		changed = true
+	}
+	return changed
+}
+
+func sha256Digest(content []byte) string {
+	return fmt.Sprintf("sha256:%x", sha256.Sum256(content))
+}
+
 func writeManifest(targetPath string, value manifest) error {
+	upgradeManifestSchema(&value)
 	normalizeManifest(&value)
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -98,7 +137,7 @@ func writeManifest(targetPath string, value manifest) error {
 }
 
 func inferLegacyManifest(targetPath string) (manifest, error) {
-	value := manifest{Version: manifestVersion}
+	value := manifest{Version: manifestVersion, Framework: manifestFramework}
 	legacyPrompts := []struct {
 		path       string
 		agent      templates.Agent
@@ -106,6 +145,7 @@ func inferLegacyManifest(targetPath string) (manifest, error) {
 	}{
 		{"GEMINI.md", templates.Antigravity, "379c34d361acfa0eb5e8db014d5d4c869d1c2c9d88e7c173c7293b2d7323c84a"},
 		{"AGENTS.md", templates.OpenCode, "da3a61c5458cfc4b9c405409375129e3a819a237a33ec81cf0f48161ba2b1dae"},
+		{"CLAUDE.md", templates.Claude, ""},
 	}
 
 	for _, candidate := range legacyPrompts {
@@ -123,13 +163,20 @@ func inferLegacyManifest(targetPath string) (manifest, error) {
 		}
 
 		normalized := bytes.ReplaceAll(content, []byte("\r\n"), []byte("\n"))
-		if bytes.Equal(normalized, current) || matchesLegacyPrompt(normalized, candidate.v030Digest) {
+		if bytes.Equal(normalized, current) ||
+			(candidate.agent != templates.Claude && matchesLegacyPrompt(normalized, candidate.v030Digest)) ||
+			hasManagedMemoryToken(normalized) {
 			addManifestAgent(&value, candidate.agent)
 		} else {
 			fmt.Fprintf(os.Stderr, "warning: skipping %s: no matching Agents template or installed-agent manifest\n", path)
 		}
 	}
 	return value, nil
+}
+
+func hasManagedMemoryToken(content []byte) bool {
+	block, err := findMemoryBlock(content)
+	return err == nil && block.start != -1
 }
 
 // v0.3.0 used distinct prompts for Antigravity and OpenCode. The other
