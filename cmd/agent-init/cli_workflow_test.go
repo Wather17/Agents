@@ -21,7 +21,7 @@ func TestCLIInstallCommitFlags(t *testing.T) {
 		flags       []string
 		wantTracked string
 	}{
-		{"automatic commit", nil, ".gitignore\ndocs/README.md\nscripts/sync-issues.sh"},
+		{"automatic commit", nil, ".agent-init.json\n.agents/skills/audit-issues/SKILL.md\n.agents/skills/autonomous-batch/SKILL.md\n.agents/skills/project-docs/SKILL.md\n.agents/skills/refine-issues/SKILL.md\n.gitignore\nAGENTS.md\ndocs/README.md\nscripts/sync-issues.sh"},
 		{"no commit", []string{"--no-commit"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

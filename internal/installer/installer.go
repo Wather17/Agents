@@ -174,10 +174,9 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		}
 
 		for _, file := range agentFiles {
-			// Manage ignored agent files and, when explicitly requested, the
-			// shared synchronizer. Never process the same file twice across agents.
-			shared := opts.IncludeShared && file.TargetPath == sharedSyncIssuesPath
-			if (!file.Ignored && !shared) || seen[file.TargetPath] {
+			// Manage agent-owned files and, when explicitly requested, shared
+			// project files. Never process the same file twice across agents.
+			if (file.Shared && !opts.IncludeShared) || seen[file.TargetPath] {
 				continue
 			}
 			seen[file.TargetPath] = true
@@ -288,6 +287,10 @@ func ensureGitignore(targetPath string, agent templates.Agent) error {
 	if err != nil {
 		return err
 	}
+	legacyEntries, err := templates.LegacyIgnoredEntries(agent)
+	if err != nil {
+		return err
+	}
 
 	gitignorePath := filepath.Join(targetPath, ".gitignore")
 
@@ -298,41 +301,109 @@ func ensureGitignore(targetPath string, agent templates.Agent) error {
 		return err
 	}
 
-	missing := filterMissing(entries, existing)
-	if len(missing) == 0 {
-		return nil
-	}
-
-	f, err := os.OpenFile(gitignorePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
 	lineEnding := "\n"
 	if strings.Contains(existing, "\r\n") {
 		lineEnding = "\r\n"
 	}
 
-	if existing != "" && !endsWithNewline(existing) {
-		if _, err := f.WriteString(lineEnding); err != nil {
+	cleaned, removed := removeGitignoreEntries(existing, legacyEntries, lineEnding)
+	missing := filterMissing(entries, cleaned)
+	if !removed && len(missing) == 0 {
+		return nil
+	}
+
+	if !removed {
+		f, err := os.OpenFile(gitignorePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err != nil {
 			return err
+		}
+		defer f.Close()
+
+		if cleaned != "" && !endsWithNewline(cleaned) {
+			if _, err := f.WriteString(lineEnding); err != nil {
+				return err
+			}
+		}
+
+		for _, entry := range missing {
+			if _, err := f.WriteString(entry + lineEnding); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+
+	var b strings.Builder
+	b.WriteString(cleaned)
+	if len(missing) > 0 {
+		if cleaned != "" && !endsWithNewline(cleaned) {
+			b.WriteString(lineEnding)
+		}
+		for _, entry := range missing {
+			b.WriteString(entry + lineEnding)
 		}
 	}
 
-	for _, entry := range missing {
-		if _, err := f.WriteString(entry + lineEnding); err != nil {
-			return err
-		}
+	return os.WriteFile(gitignorePath, []byte(b.String()), 0o644)
+}
+
+func removeGitignoreEntries(existing string, legacyEntries []string, lineEnding string) (string, bool) {
+	if existing == "" || len(legacyEntries) == 0 {
+		return existing, false
 	}
 
-	return nil
+	legacy := make(map[string]bool, len(legacyEntries))
+	for _, entry := range legacyEntries {
+		legacy[entry] = true
+	}
+
+	rawLines := strings.Split(existing, "\n")
+	hadTrailingNewline := endsWithNewline(existing)
+	if hadTrailingNewline {
+		rawLines = rawLines[:len(rawLines)-1]
+	}
+
+	kept := make([]string, 0, len(rawLines))
+	removed := false
+	for _, raw := range rawLines {
+		line := strings.TrimSuffix(raw, "\r")
+		if legacy[line] {
+			removed = true
+			continue
+		}
+		// Collapse consecutive blank lines created by removing a legacy block.
+		if removed && line == "" && (len(kept) == 0 || kept[len(kept)-1] == "") {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	if !removed {
+		return existing, false
+	}
+	for len(kept) > 0 && kept[len(kept)-1] == "" {
+		kept = kept[:len(kept)-1]
+	}
+	if len(kept) == 0 {
+		return "", true
+	}
+	out := strings.Join(kept, lineEnding)
+	if hadTrailingNewline {
+		out += lineEnding
+	}
+	return out, true
 }
 
 func filterMissing(entries []string, existing string) []string {
 	var missing []string
 	for _, entry := range entries {
 		if entry == "" {
+			continue
+		}
+		if entry == "# AI agent backups" && (containsLine(existing, "/.agent-init-backups/") || containsLine(existing, ".agent-init-backups/")) {
+			continue
+		}
+		if entry == "# Synced GitHub issues" && (containsLine(existing, "/issues/") || containsLine(existing, "issues/")) {
 			continue
 		}
 		if containsLine(existing, entry) {

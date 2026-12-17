@@ -32,14 +32,20 @@ func TestInstallGitignoreIsScopedToTarget(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, name := range []string{
-				"AGENTS.md", ".agent-init.json", "issues/cache.md",
-				".agents/skills/audit-issues/SKILL.md",
+				"issues/cache.md",
+				".agent-init-backups/prompt.bak",
 			} {
 				checkIgnored(t, repo, filepath.ToSlash(filepath.Join(installDir, name)), true)
 				checkIgnored(t, repo, filepath.ToSlash(filepath.Join(installDir, "subdir", name)), false)
 				if installDir != "." {
 					checkIgnored(t, repo, name, false)
 				}
+			}
+			for _, tracked := range []string{
+				"AGENTS.md", ".agent-init.json",
+				".agents/skills/audit-issues/SKILL.md",
+			} {
+				checkIgnored(t, repo, filepath.ToSlash(filepath.Join(installDir, tracked)), false)
 			}
 			before, err := os.ReadFile(ignore)
 			if err != nil {

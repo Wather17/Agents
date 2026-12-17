@@ -64,30 +64,31 @@ Por padrão, o template `antigravity` é usado. `gemini` continua aceito como al
   - opencode: `.opencode/skill/<nome>/SKILL.md` para as mesmas quatro skills (descoberta nativa pelo opencode)
   - claude: `.claude/skills/<nome>/SKILL.md`
 - `scripts/sync-issues.sh` — script de sincronização de issues do GitHub
-- `.agent-init.json` — manifesto local com schema versionado que registra os agentes instalados
-- Atualiza o `.gitignore` para ignorar arquivos locais do agente e as issues sincronizadas
+- `.agent-init.json` — manifesto com schema versionado que registra os agentes instalados
+- Atualiza o `.gitignore` para ignorar apenas backups locais (`.agent-init-backups/`) e as issues sincronizadas (`issues/`), migrando entradas legadas de versões anteriores
 - Cria um commit com Conventional Commit
 
 O CLI distribui `refine-issues` para especificar tarefas, `audit-issues` para buscar problemas, `autonomous-batch` para executar a fila e `project-docs` para registrar informações verificadas junto ao código.
 
 ### O que é commitado
 
-O commit gerado pelo CLI inclui:
+Os arquivos de configuração, skills e manifesto passam a fazer parte da arquitetura versionada do repositório (facilitando worktrees isolados e colaboração). O commit gerado pelo CLI inclui:
 
+- `GEMINI.md`, `AGENTS.md` ou `CLAUDE.md`
+- Skills (`<skills>/<nome>/SKILL.md` conforme o template)
+- `.agent-init.json`
 - `.gitignore`
 - `scripts/sync-issues.sh`
 - `docs/README.md`, quando criado pela própria instalação
 
 ### O que fica ignorado
 
-Os arquivos abaixo são instalados localmente, mas adicionados ao `.gitignore` para manter o repositório limpo:
+Apenas os artefatos locais transitórios abaixo ficam no `.gitignore` gerenciado pelo CLI:
 
-- `GEMINI.md`, `AGENTS.md` ou `CLAUDE.md`
-- Skills (`<skills>/<nome>/SKILL.md` conforme o template)
-- `.agent-init.json`
+- `.agent-init-backups/`
 - `issues/`
 
-As novas regras são relativas ao diretório do `.gitignore` da instalação. Para revisar uma instalação antiga, use `git check-ignore -v -- subdir/AGENTS.md` para localizar a regra que afeta um caminho. Se ela for do Agents e o alcance amplo for indesejado, acrescente a barra inicial à regra, por exemplo `/AGENTS.md` ou `/issues/`. O CLI preserva as regras existentes.
+As novas regras são relativas ao diretório do `.gitignore` da instalação (ancoradas com `/`). Durante `agent-init` e `agent-init upgrade`, regras legadas que ignoravam prompts, skills ou `.agent-init.json` são removidas automaticamente sem tocar nas regras customizadas do projeto. Para revisar uma regra antiga em subdiretório, use `git check-ignore -v -- subdir/AGENTS.md`.
 
 O `upgrade` remove automaticamente arquivos legados de versões anteriores, incluindo os flats `.agents/skills/*.md`, o agente `agents/issue-architect.md` e `.opencode/agent/issue-architect.md`.
 

@@ -32,8 +32,11 @@ func TestManifestTracksCanonicalAgentsInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(data), manifestFilename) != 1 {
-		t.Fatalf("expected %s once in .gitignore: %s", manifestFilename, data)
+	if strings.Contains(string(data), manifestFilename) {
+		t.Fatalf("manifest %s should not be ignored in .gitignore: %s", manifestFilename, data)
+	}
+	if !strings.Contains(string(data), "/issues/") || !strings.Contains(string(data), "/.agent-init-backups/") {
+		t.Fatalf("expected backups and issues in .gitignore: %s", data)
 	}
 }
 
