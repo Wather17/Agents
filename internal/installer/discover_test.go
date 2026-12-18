@@ -50,6 +50,12 @@ func TestDiscoverTargetsRespectsDepthExclusionsAndAuthoredRepos(t *testing.T) {
 	writeUpgradeFixture(t, secondaryWT, "AGENTS.md", prompt)
 	writeUpgradeFixture(t, secondaryWT, ".git", []byte("gitdir: /tmp/some/repo/.git/worktrees/wt\n"))
 
+	// Agents source repository itself must never be discovered as a target.
+	sourceRepo := filepath.Join(root, "Agents")
+	writeUpgradeFixture(t, sourceRepo, "AGENTS.md", prompt)
+	writeUpgradeFixture(t, sourceRepo, "assets.go", []byte("package agents\n"))
+	writeUpgradeFixture(t, sourceRepo, "go.mod", []byte("module github.com/Wather17/Agents\n\ngo 1.23.0\n"))
+
 	got, err := DiscoverTargets(root, 2)
 	if err != nil {
 		t.Fatalf("DiscoverTargets failed: %v", err)
