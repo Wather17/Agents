@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -53,7 +54,7 @@ func DiscoverTargets(root string, maxDepth int) ([]string, error) {
 			}
 		}
 
-		if isSecondaryWorktree(path) {
+		if isSecondaryWorktree(path) || isAgentsSourceRepository(path) {
 			return filepath.SkipDir
 		}
 
@@ -96,6 +97,18 @@ func isSecondaryWorktree(dir string) bool {
 		return false
 	}
 	return !info.IsDir()
+}
+
+func isAgentsSourceRepository(dir string) bool {
+	if _, err := os.Stat(filepath.Join(dir, "assets.go")); err != nil {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return false
+	}
+	firstLine, _, _ := bytes.Cut(data, []byte("\n"))
+	return strings.TrimSpace(string(firstLine)) == "module github.com/Wather17/Agents"
 }
 
 func isManagedTarget(dir string) (bool, error) {
