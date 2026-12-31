@@ -35,75 +35,31 @@ Antes de editar código ou iniciar uma tarefa nova (respeitando uma revisão fix
 
 ## 3. Issue Pronta
 
-Uma issue só pode ser implementada autonomamente quando tiver, de forma verificável:
-
-- Contexto e problema claramente descritos.
-- Comportamento atual, evidência e reprodução quando for um bug.
-- Comportamento esperado e critérios de aceite observáveis.
-- Escopo, não-escopo e restrições.
-- Arquivos, símbolos ou componentes afetados.
-- Passos de implementação e dependências.
-- Comandos de validação e resultado esperado.
-- Nenhuma questão aberta que altere o comportamento da solução.
+Uma issue só pode ser implementada autonomamente quando cumprir integralmente o **Gate de Prontidão** definido na skill `refine-issues` (escopo, evidência, critérios verificáveis, arquivos, validação e nenhuma questão aberta que altere o comportamento).
 
 Se faltar informação, busque primeiro no código, testes, histórico e comentários da issue. Se ainda faltar contexto, marque a issue como `status:blocked` ou `status:needs-refinement`, registre uma pergunta objetiva e siga para a próxima issue pronta.
 
-## 4. Execução em Lotes
+## 4. Execução em Lotes e Paralelismo
 
-Um lote é uma fila de issues prontas, não um PR que mistura assuntos. Cada issue deve manter sua própria branch, commits, PR e critérios de aceite.
+Um lote é uma fila de issues prontas, nunca um PR que mistura assuntos: cada issue mantém sua própria branch (`issue/<numero>-<slug>`), commits, PR e critérios de aceite.
 
-Siga a skill `autonomous-batch` para atualizar `origin/main`, sincronizar a fila em worktree isolado e verificar reivindicações, branches e PRs antes de iniciar. Preserve o checkout de origem. Retome o trabalho anterior quando a posse estiver confirmada e siga para a próxima issue se encontrar outro executor ativo ou posse incerta.
+- Siga `autonomous-batch` como fonte canônica para preparação do lote em worktree isolado, sincronização da fila, classificação, priorização, retomada de branches/PRs existentes e limpeza segura de worktrees/branches.
+- Preserve sempre o checkout de origem. Não processe uma issue bloqueada apenas para esvaziar a fila; bloqueie-a e siga para a próxima issue pronta.
+- Não execute duas mudanças que possam editar o mesmo worktree em paralelo. Execução paralela só é permitida com um worktree isolado por issue e coordenação explícita via `swarm-autonomous-batch`.
 
-Execute as issues prontas sequencialmente até não restar nenhuma. Não processe uma issue bloqueada apenas para esvaziar a fila. Se uma issue falhar por falta de contexto, bloqueie-a e continue o lote.
+## 5. Desenvolvimento, Commits, PR e Gates
 
-Priorize nesta ordem:
+Implemente a menor solução completa preservando os padrões do repositório, com testes para o fluxo principal, erros e casos de borda. Consulte `project-docs` para registrar uso, decisões e casos confirmados no mesmo PR. Se um teste existente falhar por causa da mudança, corrija a implementação; se a falha for anterior ou não relacionada, confirme no histórico, documente no PR e não mascare o problema.
 
-1. Issues sem bloqueios e com dependências satisfeitas.
-2. `priority:critical`, `priority:high`, `priority:medium`, `priority:low`.
-3. Menor risco e menor escopo quando as prioridades forem iguais.
-4. Ordem de criação mais antiga quando ainda houver empate.
+Use commits pequenos no padrão Conventional Commits (`feat`, `fix`, `refactor`, `test`, `docs`) e revise o diff procurando alterações fora do escopo, regressões e secrets.
 
-Não execute duas mudanças que possam editar o mesmo worktree em paralelo. Execução paralela só é permitida com um worktree isolado por issue e coordenação explícita via `swarm-autonomous-batch`.
+Invariantes obrigatórios de integração (detalhados passo a passo em `autonomous-batch`):
 
-## 5. Desenvolvimento da Issue
+- Abrir ou atualizar o PR para `main` contendo `Resolves #<numero>`, resumo, critérios atendidos, comandos executados e riscos conhecidos.
+- Só fazer merge quando os critérios de aceite estiverem atendidos, as validações locais (formatação, testes, lint/vet e build) tiverem passado, a CI estiver verde (`gh pr checks --watch`) e não houver conflitos nem comentários pendentes.
+- Sempre que alterar o próprio arquivo de memória (`AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`), inclusive notas no bloco de memória local do projeto, faça o commit dessa alteração na branch atual junto com o trabalho em andamento (sem incluir secrets).
 
-Para cada issue selecionada:
-
-1. Leia a issue inteira, incluindo comentários e critérios de aceite.
-2. Inspecione os arquivos afetados, testes relacionados e histórico relevante.
-3. Confirme mentalmente o escopo e a estratégia antes de editar.
-4. Para trabalho novo, crie a branch `issue/<numero>-<slug>` em worktree isolado a partir de `origin/main`. Para retomada, siga com a branch e o PR existentes.
-5. Implemente a menor solução completa, preservando padrões existentes.
-6. Adicione ou atualize testes para o fluxo principal, erros e casos de borda relevantes.
-7. Consulte `project-docs` para registrar uso, decisões e casos confirmados que ajudem na manutenção.
-8. Execute formatação, testes, lint/vet e build aplicáveis ao projeto.
-9. Revise o diff procurando alterações fora do escopo, regressões e secrets.
-
-Se um teste existente falhar por causa da mudança, corrija a implementação. Se a falha for anterior ou não relacionada, confirme no histórico, documente no PR e não mascare o problema.
-
-## 6. Commit, PR e Gates
-
-Use commits pequenos e Conventional Commits:
-
-- `feat(<escopo>): ...`
-- `fix(<escopo>): ...`
-- `refactor(<escopo>): ...`
-- `test(<escopo>): ...`
-- `docs(<escopo>): ...`
-
-Depois da validação local:
-
-1. Faça push da branch.
-2. Abra ou atualize o PR para `main` e confira `Resolves #<numero>`.
-3. Inclua resumo, decisões, critérios atendidos, comandos executados e riscos conhecidos.
-4. Aguarde a CI com `gh pr checks --watch`.
-5. Só faça merge se a CI estiver verde, não houver conflitos, não houver comentários pendentes e os critérios de aceite estiverem atendidos.
-6. Faça o merge conforme a skill `autonomous-batch` e confirme que a issue foi fechada.
-7. Atualize `origin/main` e aplique a limpeza segura da skill aos worktrees e branches do lote antes de continuar.
-
-Sempre que alterar o próprio arquivo de memória (`AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`), inclusive notas no bloco de memória local do projeto, faça o commit dessa alteração na branch atual junto com o trabalho em andamento (sem incluir secrets).
-
-## 7. Autonomia e Paradas
+## 6. Autonomia e Paradas
 
 Não peça confirmação para leituras, escolhas de implementação locais, criação de testes, commits, push ou merge que atendam a todos os gates acima.
 
@@ -118,7 +74,7 @@ Pare somente quando ocorrer uma condição de bloqueio real:
 
 Ao parar, registre o motivo na issue/PR, indique exatamente o que foi investigado e formule a menor pergunta necessária. Ao terminar o lote, informe apenas issues concluídas, bloqueadas e o próximo passo necessário.
 
-## 8. Skills Especializadas
+## 7. Skills Especializadas
 
 - `refine-issues`: entrevista interativa que transforma ideias do usuário em issues prontas.
 - `audit-issues`: auditoria autônoma do repositório que cria issues de QA sem diálogo.
