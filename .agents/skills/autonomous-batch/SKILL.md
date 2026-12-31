@@ -29,14 +29,14 @@ Use o worktree de origem para consultar o repositório e atualizar referências.
 
 ## 3. Classificação
 
-Classifique cada issue:
+Classifique cada issue mantendo exatamente uma label `status:*` ativa:
 
-- `status:ready`: contrato completo, sem bloqueios e com critérios verificáveis.
+- `status:ready`: contrato completo e verificável, sem bloqueios externos — **inclusive quando depender de outra issue aberta da fila** (registrada em `Dependências`, respeitando ordem topológica antes de iniciar).
 - `status:needs-refinement`: faltam contexto, decisão ou critério de aceite.
-- `status:blocked`: depende de outra issue, acesso, decisão ou recurso indisponível.
+- `status:blocked`: bloqueio externo à fila (decisão humana pendente, acesso, credencial ou recurso indisponível), nunca mera dependência entre issues da própria fila.
 - `status:in-progress`: verifique a reivindicação e aplique as regras de retomada.
 
-Uma issue sem label de estado pode ser considerada pronta somente se passar o gate da skill `refine-issues`.
+Uma issue sem label de estado pode ser considerada pronta somente se passar o gate da skill `refine-issues`. Se as labels `status:*` ou `priority:*` não existirem no repositório alvo, provisione-as sob demanda com `gh label create --force` quando houver permissão (sem acoplar o `agent-init` ao `gh`).
 
 Ordene issues prontas por:
 
@@ -53,7 +53,7 @@ Antes de reivindicar, criar uma branch ou abrir um PR:
 2. Compare com branches locais e remotas e com `git worktree list --porcelain`. Se o PR já foi integrado, consulte o estado da issue, registre qualquer discrepância e siga a fila.
 3. Retome uma branch existente quando registros do lote ou orientação explícita do usuário confirmarem a posse, e o worktree estiver livre para uso. Se houver PR, reutilize-o. Confira base, diff, estado da CI para o HEAD, conflitos, revisões e comentários pendentes para continuar da etapa alcançada.
 4. Se outra sessão estiver ativa ou a posse for incerta, preserve o checkout, a branch e o PR e siga para a próxima issue. A reivindicação pode estar registrada em comentário ou PR mesmo quando o repositório usa apenas labels de tipo.
-5. Para trabalho novo, registre a reivindicação com `status:in-progress` ou um comentário no GitHub. Crie a branch no próprio worktree da issue com `git worktree add -b issue/<numero>-<slug> <diretório> origin/main`.
+5. Para trabalho novo, registre a reivindicação trocando `status:ready` por `status:in-progress` (`gh issue edit <numero> --remove-label status:ready --add-label status:in-progress`) ou por comentário no GitHub se não houver permissão de labels. Crie a branch no próprio worktree da issue com `git worktree add -b issue/<numero>-<slug> <diretório> origin/main`.
 
 ## 4. Execução de Cada Issue
 
@@ -83,7 +83,7 @@ O merge automático só é permitido quando todos os gates forem verdadeiros:
 - CI verde, verificada com `gh pr checks --watch`.
 - Nenhuma revisão ou comentário pendente que exija mudança.
 
-Com todos os gates atendidos, execute `gh pr merge <PR> --merge --match-head-commit <SHA-validado>` e confirme o fechamento da issue. Atualize `origin/main` com `git fetch --prune origin` para a próxima issue.
+Com todos os gates atendidos, execute `gh pr merge <PR> --merge --match-head-commit <SHA-validado>` e confirme o fechamento da issue. Em seguida, remova `status:in-progress` (e eventual `status:ready` residual) da issue fechada de forma idempotente (`gh issue edit <numero> --remove-label status:in-progress`). Atualize `origin/main` com `git fetch --prune origin` para a próxima issue.
 
 Remova apenas worktrees e branches locais criados pelo lote. Verifique o estado limpo do worktree (índice, arquivos e itens não rastreados), confirme a integração do HEAD e use `git worktree remove <diretório>` e `git branch -d <branch>`, sem forçar a limpeza. Faça a limpeza a partir de um worktree controlado pelo lote ou consulte o repositório sem alternar o checkout de origem.
 

@@ -34,7 +34,7 @@ Antes de spawnar workers, agrupe as issues `status:ready` em **clusters** ordena
 
 Para cada cluster despachado até o limite de workers ativos (padrão `3`):
 
-1. **Claim prévio:** registre `status:in-progress` (ou comentário) no GitHub na primeira issue do cluster antes de criar o worker.
+1. **Claim prévio:** registre a reivindicação trocando `status:ready` por `status:in-progress` (ou comentário no GitHub, conforme `autonomous-batch` §3) na primeira issue do cluster antes de criar o worker.
 2. **Isolamento:** provisione um worktree/workspace exclusivo para o worker a partir de `origin/main` na branch `issue/<numero>-<slug>` (ou retome branch/worktree existente quando a posse for confirmada).
 3. **Memória e skills acessíveis:** confirme que o arquivo de memória ativo (`AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`) e as skills existem no worktree isolado (se o projeto ainda não versionar esses arquivos, copie ou inclua os caminhos absolutos e regras essenciais no briefing).
 4. **Briefing Contratual Obrigatório:** subagentes começam sem histórico da conversa; envie sempre este contrato completo no prompt/brief do worker:
@@ -80,9 +80,9 @@ Quando um worker retornar `PR_READY`:
 
 1. Valide todos os **Gates de Integração** definidos em `autonomous-batch` (§5: critérios de aceite, testes locais reportados, diff/secrets, documentação `project-docs`, ausência de conflitos/comentários pendentes e CI verde via `gh pr checks <PR> --watch`).
 2. Se outro PR do lote avançou `main` e causou desatualização ou conflito, atualize o PR (`gh pr update-branch`) ou instrua o próprio worker a fazer rebase sobre `origin/main`, revalidar e reenviar antes do merge.
-3. Estando tudo verde, execute o merge conforme `autonomous-batch` (§5, com `--match-head-commit <SHA-validado> --delete-branch`), confirme o fechamento da issue e rode `git fetch --prune origin`.
+3. Estando tudo verde, execute o merge conforme `autonomous-batch` (§5, com `--match-head-commit <SHA-validado> --delete-branch`), confirme o fechamento da issue, remova `status:in-progress` (e eventual `status:ready` residual) da issue fechada e rode `git fetch --prune origin`.
 4. **Se o cluster do worker tiver próxima issue (`#B`):**
-   - Faça o claim de `#B` no GitHub (`status:in-progress`).
+   - Faça o claim de `#B` no GitHub trocando `status:ready` por `status:in-progress`.
    - Instrua o **mesmo worker** a atualizar seu worktree para a nova `origin/main` (`git fetch --prune origin && git switch -c issue/<B>-<slug> origin/main`) e executar `#B` seguindo o mesmo contrato.
 5. **Se o cluster terminou:** aplique a limpeza segura de `autonomous-batch` (§5) ao worktree/branch do worker (ou encerre o membro do swarm após confirmar estado limpo) e despache o próximo cluster `status:ready` disponível.
 
