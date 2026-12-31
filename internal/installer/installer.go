@@ -166,6 +166,8 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 	seen := make(map[string]bool)
 	files := make([]templates.File, 0)
 
+	manifestChanged := upgradeManifestSchema(&state)
+
 	for _, agent := range state.Agents {
 		agentFiles, err := templates.FilesFor(agent)
 		if err != nil {
@@ -194,11 +196,14 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 				continue
 			}
 			if file.Shared && !opts.IncludeShared {
-				autoUpdate, err := shouldAutoUpdateShared(targetPath, file, state.TemplateHashes)
+				autoUpdate, identicalHash, err := checkSharedUpgrade(targetPath, file, state.TemplateHashes)
 				if err != nil {
 					return installed, skipped, err
 				}
 				if !autoUpdate {
+					if identicalHash != "" && setTemplateHash(&state, file.TargetPath, identicalHash) {
+						manifestChanged = true
+					}
 					continue
 				}
 			}
@@ -213,7 +218,6 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 		}
 	}
 
-	manifestChanged := upgradeManifestSchema(&state)
 	for _, file := range files {
 		target := filepath.Join(targetPath, file.TargetPath)
 		content, err := templates.Read(file.SourcePath)
@@ -267,31 +271,43 @@ func UpgradeWithOptions(targetPath string, opts UpgradeOptions) (installed []Res
 	return installed, skipped, nil
 }
 
-func shouldAutoUpdateShared(targetPath string, file templates.File, hashes map[string]string) (bool, error) {
-	recorded, ok := hashes[file.TargetPath]
-	if !ok || recorded == "" {
-		return false, nil
-	}
+// checkSharedUpgrade decides whether a shared file should be auto-updated
+// without --force-shared. When the file on disk already matches the embedded
+// template, it returns autoUpdate=false together with the template digest so
+// callers can record the hash in manifest v2 without touching or staging the
+// shared file itself.
+func checkSharedUpgrade(targetPath string, file templates.File, hashes map[string]string) (autoUpdate bool, identicalHash string, err error) {
 	embedded, err := templates.Read(file.SourcePath)
 	if err != nil {
-		return false, fmt.Errorf("reading embedded file %q: %w", file.SourcePath, err)
+		return false, "", fmt.Errorf("reading embedded file %q: %w", file.SourcePath, err)
 	}
+	embeddedDigest := sha256Digest(embedded)
+
+	recorded, hasRecorded := hashes[file.TargetPath]
 	target := filepath.Join(targetPath, file.TargetPath)
 	data, err := os.ReadFile(target)
 	if os.IsNotExist(err) {
-		return true, nil
+		if !hasRecorded || recorded == "" {
+			return false, "", nil
+		}
+		return true, "", nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("reading shared file %q: %w", target, err)
+		return false, "", fmt.Errorf("reading shared file %q: %w", target, err)
 	}
-	if sha256Digest(data) == sha256Digest(embedded) {
-		return false, nil
+
+	diskDigest := sha256Digest(data)
+	if diskDigest == embeddedDigest {
+		return false, embeddedDigest, nil
 	}
-	if sha256Digest(data) != recorded {
+	if !hasRecorded || recorded == "" {
+		return false, "", nil
+	}
+	if diskDigest != recorded {
 		fmt.Fprintf(os.Stderr, "warning: skipping %s: locally modified (use --force-shared to overwrite)\n", target)
-		return false, nil
+		return false, "", nil
 	}
-	return true, nil
+	return true, "", nil
 }
 
 func fileExists(path string) (bool, error) {
@@ -315,6 +331,16 @@ var legacyTargets = []string{
 	".agents/skills/autonomous-batch.md",
 	"agents/issue-architect.md",
 	".opencode/agent/issue-architect.md",
+}
+
+// LegacyPaths returns the absolute paths of legacy files removed during
+// upgrade so callers can stage tracked deletions when committing.
+func LegacyPaths(targetPath string) []string {
+	paths := make([]string, 0, len(legacyTargets))
+	for _, relativePath := range legacyTargets {
+		paths = append(paths, filepath.Join(targetPath, relativePath))
+	}
+	return paths
 }
 
 func removeLegacySkills(targetPath string) error {
