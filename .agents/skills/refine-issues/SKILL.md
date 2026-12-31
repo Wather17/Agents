@@ -55,7 +55,7 @@ Depois que as respostas forem obtidas, não mantenha questões abertas que alter
 
 ## 4. Gate de Prontidão
 
-Marque a issue como `status:ready` somente quando ela contiver contexto suficiente para outro agente executar sem nova entrevista. A issue está pronta quando possui:
+Marque a issue como `status:ready` somente quando ela contiver contexto suficiente para outro agente executar sem nova entrevista — **mesmo quando depender de outra issue aberta da fila** (nesse caso, registre a dependência no campo `Dependências`; a execução respeitará a ordem topológica). A issue está pronta quando possui:
 
 - Contexto e problema.
 - Estado atual, evidência e reprodução para bugs.
@@ -70,7 +70,7 @@ Marque a issue como `status:ready` somente quando ela contiver contexto suficien
 - Nenhuma questão aberta essencial.
 - Definition of Done.
 
-Se o gate falhar, use `status:needs-refinement` ou `status:blocked`, registre a menor pergunta necessária e não entregue a issue ao executor.
+Se o gate falhar por especificação incompleta, use `status:needs-refinement`. Reserve `status:blocked` exclusivamente para bloqueios externos à fila (decisão humana pendente, acesso, credencial ou recurso indisponível), registrando o motivo objetivo e a menor pergunta necessária, sem entregar a issue ao executor.
 
 ## 5. Template Obrigatório de Issue
 
@@ -164,4 +164,4 @@ gh issue create \
   --body-file /caminho/para/issue.md
 ```
 
-Se os labels existirem no repositório, aplique `priority:*`, `status:ready` e o label de área. O corpo da issue continua sendo a especificação; comentários servem para decisões e contexto posterior.
+Aplique exatamente uma label de estado (`status:ready`, `status:needs-refinement` ou `status:blocked`), `priority:*` e o label de área. Se as labels padrão (`status:ready`, `status:in-progress`, `status:blocked`, `status:needs-refinement`, `priority:critical`, `priority:high`, `priority:medium`, `priority:low`) não existirem no repositório alvo, provisione o conjunto mínimo sob demanda via `gh label create --force` (após aprovação do plano quando em `/plan`); mantenha o estado apenas no corpo como fallback somente se não houver permissão para criar labels. O corpo da issue continua sendo a especificação; comentários servem para decisões e contexto posterior.
