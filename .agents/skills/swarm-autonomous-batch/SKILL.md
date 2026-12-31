@@ -17,28 +17,18 @@ Esta skill orienta o agente **Controller** a paralelizar a fila de issues `statu
 
 ## 2. Preparação do Lote (Controller)
 
-Antes de distribuir trabalho:
-
-1. No checkout de origem, execute `git status --short --branch` e `git worktree list --porcelain`. Preserve a branch, o HEAD, o índice e os arquivos desse checkout.
-2. Execute `git fetch --prune origin`.
-3. Crie um worktree temporário de coordenação (`git worktree add --detach <dir-coord> origin/main`) e rode `./scripts/sync-issues.sh` nele. Se a sincronização falhar, pare e reporte o erro.
-4. Leia todas as issues sincronizadas e consulte `gh pr list --state all` para detectar trabalho ativo, rascunhos ou PRs já integrados.
+Execute a etapa **Preparação do Lote** de `autonomous-batch` (§2) preservando o checkout de origem, sincronizando as issues em worktree temporário de coordenação sobre `origin/main` e consultando `gh pr list --state all` para detectar trabalho existente ou retomada.
 
 ## 3. Triagem e Clustering de Issues
 
-Classifique cada issue (`status:ready`, `status:needs-refinement`, `status:blocked`, `status:in-progress`) seguindo `autonomous-batch` e `refine-issues`.
+Classifique as issues e verifique retomada conforme `autonomous-batch` (§3) e o Gate de Prontidão de `refine-issues` (§4).
 
-Antes de spawnar workers, agrupe as issues `status:ready` em **clusters** ordenados:
+Antes de spawnar workers, agrupe as issues `status:ready` em **clusters** ordenados pela mesma precedência de `autonomous-batch` (§3: prioridade mais alta presente no cluster → menor risco/escopo → criação mais antiga):
 
 1. **Clusters unitários (`[#X]`):** issues independentes, sem dependências abertas e sem interseção relevante de arquivos, símbolos ou contratos com outras issues prontas da mesma onda.
 2. **Clusters sequenciais (`[#A -> #B -> ...]`):** agrupe no **mesmo cluster** (atribuído ao **mesmo worker**) todas as issues prontas que:
    - Possuam dependência explícita entre si (`Dependências` / `Bloqueia`); ou
    - Alterem os mesmos arquivos, pacotes ou interfaces centrais e possam conflitar se rodarem em paralelo.
-
-Ordene os clusters desbloqueados por:
-1. Prioridade mais alta presente no cluster (`priority:critical` > `high` > `medium` > `low`).
-2. Menor risco e menor escopo.
-3. Data de criação mais antiga.
 
 ## 4. Claim, Isolamento e Briefing Contratual
 
@@ -88,18 +78,13 @@ Use o fluxo acima de forma agnóstica e concretize criação, isolamento e limpe
 
 Quando um worker retornar `PR_READY`:
 
-1. Confira critérios de aceite, escopo, ausência de secrets, documentação pertinente (`project-docs`) e testes locais reportados.
+1. Valide todos os **Gates de Integração** definidos em `autonomous-batch` (§5: critérios de aceite, testes locais reportados, diff/secrets, documentação `project-docs`, ausência de conflitos/comentários pendentes e CI verde via `gh pr checks <PR> --watch`).
 2. Se outro PR do lote avançou `main` e causou desatualização ou conflito, atualize o PR (`gh pr update-branch`) ou instrua o próprio worker a fazer rebase sobre `origin/main`, revalidar e reenviar antes do merge.
-3. Aguarde a CI verde com `gh pr checks <PR> --watch`.
-4. Estando tudo verde e sem comentários pendentes, execute:
-   ```bash
-   gh pr merge <PR> --merge --match-head-commit <SHA-validado> --delete-branch
-   ```
-5. Confirme o fechamento da issue e execute `git fetch --prune origin`.
-6. **Se o cluster do worker tiver próxima issue (`#B`):**
+3. Estando tudo verde, execute o merge conforme `autonomous-batch` (§5, com `--match-head-commit <SHA-validado> --delete-branch`), confirme o fechamento da issue e rode `git fetch --prune origin`.
+4. **Se o cluster do worker tiver próxima issue (`#B`):**
    - Faça o claim de `#B` no GitHub (`status:in-progress`).
    - Instrua o **mesmo worker** a atualizar seu worktree para a nova `origin/main` (`git fetch --prune origin && git switch -c issue/<B>-<slug> origin/main`) e executar `#B` seguindo o mesmo contrato.
-7. **Se o cluster terminou:** remova com segurança o worktree/branch local do worker (ou encerre o membro do swarm após confirmar estado limpo) e despache o próximo cluster `status:ready` disponível.
+5. **Se o cluster terminou:** aplique a limpeza segura de `autonomous-batch` (§5) ao worktree/branch do worker (ou encerre o membro do swarm após confirmar estado limpo) e despache o próximo cluster `status:ready` disponível.
 
 ## 7. Bloqueios, Falhas e Encerramento
 
