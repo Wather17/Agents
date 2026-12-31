@@ -115,3 +115,62 @@ func TestUpgradeRecognizesManagedPromptWithMemoryTokenAndCustomNotes(t *testing.
 		t.Fatalf("expected custom project memory preserved, got %q, %v", updated, err)
 	}
 }
+
+func TestUpgradeRecordsSharedHashWhenIdenticalWithoutForceShared(t *testing.T) {
+	target := t.TempDir()
+	prompt, err := templates.Read("AGENTS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	syncScript, err := templates.Read("scripts/sync-issues.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate v1 manifest (no templateHashes) with identical sync-issues.sh.
+	writeUpgradeFixture(t, target, ".agent-init.json", []byte("{\n  \"version\": 1,\n  \"agents\": [\"codex\"]\n}\n"))
+	writeUpgradeFixture(t, target, "AGENTS.md", prompt)
+	writeUpgradeFixture(t, target, "scripts/sync-issues.sh", syncScript)
+
+	// --dry-run must not rewrite .agent-init.json.
+	if _, _, err := UpgradeWithOptions(target, UpgradeOptions{DryRun: true}); err != nil {
+		t.Fatalf("dry-run upgrade failed: %v", err)
+	}
+	beforeDryRun, err := os.ReadFile(filepath.Join(target, ".agent-init.json"))
+	if err != nil || bytes.Contains(beforeDryRun, []byte("templateHashes")) {
+		t.Fatalf("dry-run modified manifest unexpectedly: %q, %v", beforeDryRun, err)
+	}
+
+	if _, _, err := Upgrade(target); err != nil {
+		t.Fatalf("upgrade failed: %v", err)
+	}
+	state, exists, err := readManifest(target)
+	if err != nil || !exists {
+		t.Fatalf("expected manifest v2 after upgrade, exists=%v err=%v", exists, err)
+	}
+	wantHash := sha256Digest(syncScript)
+	if got := state.TemplateHashes["scripts/sync-issues.sh"]; got != wantHash {
+		t.Fatalf("expected templateHashes[scripts/sync-issues.sh]=%q, got %q", wantHash, got)
+	}
+
+	// Divergent shared script without prior hash must stay untouched and unhashed.
+	customTarget := t.TempDir()
+	writeUpgradeFixture(t, customTarget, ".agent-init.json", []byte("{\n  \"version\": 1,\n  \"agents\": [\"codex\"]\n}\n"))
+	writeUpgradeFixture(t, customTarget, "AGENTS.md", prompt)
+	writeUpgradeFixture(t, customTarget, "scripts/sync-issues.sh", []byte("#!/usr/bin/env bash\necho custom\n"))
+
+	if _, _, err := Upgrade(customTarget); err != nil {
+		t.Fatalf("upgrade on custom script failed: %v", err)
+	}
+	customState, _, err := readManifest(customTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := customState.TemplateHashes["scripts/sync-issues.sh"]; got != "" {
+		t.Fatalf("expected no recorded hash for divergent unhashed script, got %q", got)
+	}
+	gotScript, err := os.ReadFile(filepath.Join(customTarget, "scripts/sync-issues.sh"))
+	if err != nil || string(gotScript) != "#!/usr/bin/env bash\necho custom\n" {
+		t.Fatalf("custom script was unexpectedly modified: %q, %v", gotScript, err)
+	}
+}

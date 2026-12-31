@@ -121,7 +121,7 @@ func runSingleUpgrade(absPath string, opts installer.UpgradeOptions, noCommit bo
 	if len(installed) == 0 && len(skipped) == 0 {
 		return nil
 	}
-	return commitIfNeeded(absPath, append(installed, skipped...))
+	return commitIfNeeded(absPath, append(installed, skipped...), installer.LegacyPaths(absPath)...)
 }
 
 func runRecursiveUpgrade(root string, maxDepth int, opts installer.UpgradeOptions, noCommit bool) error {
@@ -164,7 +164,7 @@ func runRecursiveUpgrade(root string, maxDepth int, opts installer.UpgradeOption
 			if noCommit {
 				fmt.Println("Skipping git commit (--no-commit).")
 			} else if len(installed) > 0 || len(skipped) > 0 {
-				if err := commitIfNeeded(target, append(installed, skipped...)); err != nil {
+				if err := commitIfNeeded(target, append(installed, skipped...), installer.LegacyPaths(target)...); err != nil {
 					fmt.Fprintf(os.Stderr, "error committing %s: %v\n", target, err)
 					errored = append(errored, target)
 					continue
@@ -261,7 +261,7 @@ func printResults(installed, skipped []installer.Result) {
 	}
 }
 
-func commitIfNeeded(absPath string, candidates []installer.Result) error {
+func commitIfNeeded(absPath string, candidates []installer.Result, extraPaths ...string) error {
 	if !git.IsRepository(absPath) {
 		fmt.Println("Target path is not a git repository; skipping commit.")
 		return nil
@@ -276,6 +276,7 @@ func commitIfNeeded(absPath string, candidates []installer.Result) error {
 			paths = append(paths, result.Path)
 		}
 	}
+	paths = append(paths, extraPaths...)
 
 	var relFiles []string
 	for _, path := range paths {

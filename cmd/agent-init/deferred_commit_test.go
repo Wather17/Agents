@@ -87,6 +87,50 @@ func TestInstallRespectsProjectIgnoreForSharedScript(t *testing.T) {
 	}
 }
 
+func TestUpgradeCommitsTrackedLegacyDeletionsAndIgnoresUntracked(t *testing.T) {
+	target := newCLIRepository(t)
+	if err := runInstall("codex", target, false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	trackedLegacy := filepath.Join(target, ".agents", "skills", "refine-issues.md")
+	if err := os.WriteFile(trackedLegacy, []byte("legacy tracked skill"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, target, "add", ".agents/skills/refine-issues.md")
+	runGit(t, target, "commit", "-m", "add legacy tracked skill")
+
+	untrackedLegacy := filepath.Join(target, ".agents", "skills", "autonomous-batch.md")
+	if err := os.WriteFile(untrackedLegacy, []byte("legacy untracked skill"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv(skipSelfUpdateEnv, "1")
+
+	// --dry-run must leave both legacy files untouched.
+	runUpgradeForTest(t, target, "--dry-run")
+	if _, err := os.Stat(trackedLegacy); err != nil {
+		t.Fatalf("--dry-run removed tracked legacy file: %v", err)
+	}
+	if _, err := os.Stat(untrackedLegacy); err != nil {
+		t.Fatalf("--dry-run removed untracked legacy file: %v", err)
+	}
+
+	runUpgradeForTest(t, target)
+	if _, err := os.Stat(trackedLegacy); !os.IsNotExist(err) {
+		t.Fatalf("expected tracked legacy file to be removed, err=%v", err)
+	}
+	if _, err := os.Stat(untrackedLegacy); !os.IsNotExist(err) {
+		t.Fatalf("expected untracked legacy file to be removed, err=%v", err)
+	}
+	if pending := runGit(t, target, "status", "--porcelain"); pending != "" {
+		t.Fatalf("upgrade left uncommitted legacy deletions: %q", pending)
+	}
+	if committed := runGit(t, target, "show", "--format=", "--name-status", "HEAD"); committed != "D\t.agents/skills/refine-issues.md" {
+		t.Fatalf("expected legacy deletion in HEAD commit, got %q", committed)
+	}
+}
+
 func runUpgradeForTest(t *testing.T, target string, args ...string) {
 	t.Helper()
 	previousFlags, previousArgs := flag.CommandLine, os.Args

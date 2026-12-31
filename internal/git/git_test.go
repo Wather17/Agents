@@ -79,6 +79,22 @@ func TestCommit(t *testing.T) {
 	if !strings.Contains(string(out), "chore(test): initial commit") {
 		t.Errorf("commit message not found in log: %s", out)
 	}
+
+	// Verify tracked deletions are detected by HasChanges and committed cleanly.
+	if err := os.Remove(file); err != nil {
+		t.Fatalf("failed to remove tracked file: %v", err)
+	}
+	changed, err := HasChanges(tmp, []string{"file.txt"})
+	if err != nil || !changed {
+		t.Fatalf("expected tracked deletion to report changes, got changed=%v err=%v", changed, err)
+	}
+	if err := Commit(tmp, []string{"file.txt"}, "chore(test): remove file"); err != nil {
+		t.Fatalf("commit of tracked deletion failed: %v", err)
+	}
+	dirty, err := IsDirty(tmp)
+	if err != nil || dirty {
+		t.Fatalf("expected clean repo after committing deletion, got dirty=%v err=%v", dirty, err)
+	}
 }
 
 func TestIsDirty(t *testing.T) {
