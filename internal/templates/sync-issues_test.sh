@@ -155,11 +155,70 @@ MOCK
   diff -r -- "$target/previous" "$target/issues"
 }
 
+run_worktree_and_root_cases() {
+  local repo="$test_path/git-main"
+  local wt="$test_path/git-wt"
+  local custom="$test_path/custom-issues"
+  local log="$test_path/git-gh.log"
+
+  mkdir -p -- "$repo/scripts" "$repo/subdir"
+  cp -- "$script_path" "$repo/scripts/sync-issues.sh"
+  chmod +x "$repo/scripts/sync-issues.sh"
+  git -C "$repo" init -q
+  git -C "$repo" config user.email "test@example.com"
+  git -C "$repo" config user.name "Test"
+  git -C "$repo" add scripts/sync-issues.sh
+  git -C "$repo" commit -q -m "chore: add sync script"
+  git -C "$repo" worktree add -q --detach "$wt" HEAD
+
+  # 1. Invoking secondary worktree's script from the main checkout writes into the worktree.
+  if ! (
+    cd -- "$repo"
+    GH_CALL_LOG="$log" \
+      PATH="$root_dir/internal/templates/testdata:$PATH" \
+      bash "$wt/scripts/sync-issues.sh"
+  ); then
+    fail 'worktree invocation failed'
+  fi
+  [[ -f "$wt/issues/42-first-issue.md" ]] \
+    || fail 'worktree invocation did not write into worktree issues/'
+  [[ ! -e "$repo/issues" ]] \
+    || fail 'worktree invocation unexpectedly polluted main checkout issues/'
+
+  # 2. Invoking from a subdirectory resolves to the repository root.
+  if ! (
+    cd -- "$repo/subdir"
+    GH_CALL_LOG="$log" \
+      PATH="$root_dir/internal/templates/testdata:$PATH" \
+      bash "$repo/scripts/sync-issues.sh"
+  ); then
+    fail 'subdirectory invocation failed'
+  fi
+  [[ -f "$repo/issues/42-first-issue.md" ]] \
+    || fail 'subdirectory invocation did not write into repo root issues/'
+  [[ ! -e "$repo/subdir/issues" ]] \
+    || fail 'subdirectory invocation created subdir/issues/'
+
+  # 3. Explicit ISSUES_DIR overrides automatic root resolution.
+  if ! (
+    cd -- "$repo"
+    ISSUES_DIR="$custom" \
+      GH_CALL_LOG="$log" \
+      PATH="$root_dir/internal/templates/testdata:$PATH" \
+      bash "$wt/scripts/sync-issues.sh"
+  ); then
+    fail 'explicit ISSUES_DIR invocation failed'
+  fi
+  [[ -f "$custom/42-first-issue.md" ]] \
+    || fail 'explicit ISSUES_DIR did not receive synced issues'
+}
+
 run_success_case "$script_path" root
 run_failure_case failure
 run_failure_case malformed
 run_empty_case
 run_publication_failure_case collision
 run_publication_failure_case interrupted-publication
+run_worktree_and_root_cases
 
 printf 'PASS: sync-issues.sh aggregation and cache safety checks\n'
