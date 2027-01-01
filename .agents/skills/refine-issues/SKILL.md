@@ -144,7 +144,7 @@ Use exatamente esta estrutura:
 - [ ] Formatação, testes, lint/vet e build aplicáveis passaram.
 - [ ] Documentação atualizada quando necessário.
 - [ ] Diff revisado sem alterações fora do escopo ou secrets.
-- [ ] PR aberto para `main`, CI verde e merge concluído.
+- [ ] PR aberto para `main`, gate de CI atendido conforme a Política de CI e Bootstrap (`autonomous-batch` §5; exigências explícitas desta issue prevalecem) e merge concluído.
 ```
 
 ## 6. Regras por Tipo

@@ -61,9 +61,9 @@ Use commits pequenos no padrão Conventional Commits (`feat`, `fix`, `refactor`,
 
 Invariantes obrigatórios de integração (detalhados passo a passo em `autonomous-batch`):
 
-- Nunca declare etapa, sincronização, teste ou build como concluído com sucesso se qualquer comando relevante retornou `exit code != 0` sem diagnóstico confirmado do estado real (`git status`, `HEAD`, causa do erro). Quando uma validação não puder rodar por limite de ambiente, toolchain ou memória, reporte-a explicitamente como `NOT RUN` com o motivo objetivo e condicione o merge à validação efetiva (ex.: CI verde).
+- Nunca declare etapa, sincronização, teste ou build como concluído com sucesso se qualquer comando relevante retornou `exit code != 0` sem diagnóstico confirmado do estado real (`git status`, `HEAD`, causa do erro). Quando uma validação não puder rodar por limite de ambiente, toolchain ou memória, reporte-a explicitamente como `NOT RUN` com o motivo objetivo e condicione o merge à validação efetiva (ex.: CI `PASSED`).
 - Abrir ou atualizar o PR para `main` contendo `Resolves #<numero>`, resumo, critérios atendidos, comandos executados e riscos conhecidos.
-- Só fazer merge quando os critérios de aceite estiverem atendidos, as validações locais (formatação, testes, lint/vet e build) tiverem passado, a CI estiver verde (`gh pr checks --watch`) e não houver conflitos nem comentários pendentes.
+- Só fazer merge quando os critérios de aceite estiverem atendidos, as validações locais (formatação, testes, lint/vet e build) tiverem passado, não houver conflitos nem comentários pendentes e o estado da CI atender à **Política de CI e Bootstrap** em `autonomous-batch` §5 (`PASSED`; ou `NOT_CONFIGURED`/`NOT_APPLICABLE` comprovados e registrados, sem nunca usar `--admin`, mascarar ausência como verde ou retornar silenciosamente ao bootstrap após CI estabelecida; `UNAVAILABLE`/`FAILED` bloqueiam a integração).
 - Sempre que alterar o próprio arquivo de memória (`AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`), inclusive notas no bloco de memória local do projeto, faça o commit dessa alteração na branch atual junto com o trabalho em andamento (sem incluir secrets).
 
 ## 6. Autonomia e Paradas
