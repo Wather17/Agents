@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -13,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -387,40 +389,104 @@ func currentExecutablePath() (string, error) {
 	return path, nil
 }
 
-func replaceExecutable(source, target string) error {
+func stageExecutable(source, target string) (string, error) {
 	input, err := os.Open(source)
 	if err != nil {
-		return fmt.Errorf("opening update asset: %w", err)
+		return "", fmt.Errorf("opening update asset: %w", err)
 	}
 	defer input.Close()
 
 	temporary, err := os.CreateTemp(filepath.Dir(target), ".agent-init-update-")
 	if err != nil {
-		return fmt.Errorf("creating executable temporary file: %w", err)
+		return "", fmt.Errorf("creating executable temporary file: %w", err)
 	}
 	temporaryPath := temporary.Name()
-	defer os.Remove(temporaryPath)
+	keepTemporary := false
+	defer func() {
+		if !keepTemporary {
+			_ = os.Remove(temporaryPath)
+		}
+	}()
 
 	if _, err := io.Copy(temporary, input); err != nil {
 		temporary.Close()
-		return fmt.Errorf("copying update asset: %w", err)
+		return "", fmt.Errorf("copying update asset: %w", err)
 	}
 	if err := temporary.Chmod(0o755); err != nil {
 		temporary.Close()
-		return fmt.Errorf("setting executable permissions: %w", err)
+		return "", fmt.Errorf("setting executable permissions: %w", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		temporary.Close()
-		return fmt.Errorf("syncing updated executable: %w", err)
+		return "", fmt.Errorf("syncing updated executable: %w", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("closing updated executable: %w", err)
+		return "", fmt.Errorf("closing updated executable: %w", err)
 	}
 
-	if err := os.Rename(temporaryPath, target); err != nil {
-		return fmt.Errorf("replacing current executable: %w", err)
+	keepTemporary = true
+	return temporaryPath, nil
+}
+
+func chooseBackupExecutablePath(target string, pid int, remove func(string) error) string {
+	candidates := []string{
+		target + ".old",
+		fmt.Sprintf("%s.%d.old", target, pid),
 	}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+			return candidate
+		} else if err == nil {
+			if remove(candidate) == nil {
+				return candidate
+			}
+		}
+	}
+	for seq := 1; ; seq++ {
+		candidate := fmt.Sprintf("%s.%d-%s.old", target, pid, strconv.Itoa(seq))
+		if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+			return candidate
+		}
+	}
+}
+
+func renameAsideExecutable(temporaryPath, target string, pid int, rename func(string, string) error, remove func(string) error) error {
+	backupPath := chooseBackupExecutablePath(target, pid, remove)
+	if err := rename(target, backupPath); err != nil {
+		return fmt.Errorf("backing up current executable to %s: %w", backupPath, err)
+	}
+	if err := rename(temporaryPath, target); err != nil {
+		if rbErr := rename(backupPath, target); rbErr != nil {
+			return fmt.Errorf("replacing current executable failed (%v); rollback from backup %s also failed: %w", err, backupPath, rbErr)
+		}
+		return fmt.Errorf("replacing current executable (restored original): %w", err)
+	}
+	// Best effort: on Windows the old image may stay locked until this process exits.
+	_ = remove(backupPath)
 	return nil
+}
+
+func cleanupOldExecutablesFor(exePath string) {
+	dir := filepath.Dir(exePath)
+	base := filepath.Base(exePath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	exactBackup := base + ".old"
+	prefix := base + "."
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		isIndexedBackup := strings.HasPrefix(name, prefix) &&
+			strings.HasSuffix(name, ".old") &&
+			strings.TrimSuffix(strings.TrimPrefix(name, prefix), ".old") != ""
+		if name == exactBackup || isIndexedBackup {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+	}
 }
 
 func relaunchUpgradeCommand() error {

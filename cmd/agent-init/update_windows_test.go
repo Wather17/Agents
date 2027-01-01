@@ -4,13 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -71,18 +69,11 @@ func TestReplaceExecutableWhileRunning(t *testing.T) {
 	}
 
 	err = replaceExecutable(replacement, target)
-	want := replacementData
-	switch {
-	case err == nil:
-		t.Log("Windows allowed replacement while the executable was in use.")
-	case errors.Is(err, syscall.ERROR_ACCESS_DENIED), errors.Is(err, syscall.Errno(32)): // ERROR_SHARING_VIOLATION
-		t.Logf("Windows refused replacement while the executable was in use: %v", err)
-		want = original
-	default:
-		t.Fatalf("unexpected error replacing a running executable: %v", err)
+	if err != nil {
+		t.Fatalf("expected rename-aside replacement of running executable to succeed: %v", err)
 	}
 	data, err := os.ReadFile(target)
-	if err != nil || !bytes.Equal(data, want) {
-		t.Fatalf("running executable did not retain expected bytes: %v", err)
+	if err != nil || !bytes.Equal(data, replacementData) {
+		t.Fatalf("running executable did not receive replacement bytes: %v", err)
 	}
 }

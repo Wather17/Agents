@@ -65,9 +65,9 @@ Após a verificação, salve o binário como `agent-init.exe` em um diretório q
 
 ## Atualizando
 
-Em Linux/WSL e macOS, `agent-init update` consulta diretamente a API pública do GitHub via HTTPS (sem exigir `gh`), compara a versão instalada com a última release estável, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável atomicamente. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando. Caso atinja o limite de taxa anônimo da API, defina `GITHUB_TOKEN` ou `GH_TOKEN` no ambiente (ou use `agent-init upgrade --no-self-update`).
+Em Linux/WSL, macOS e Windows, `agent-init update` (e `agent-init upgrade`) consulta diretamente a API pública do GitHub via HTTPS (sem exigir `gh`), compara a versão instalada com a última release estável, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando. Caso atinja o limite de taxa anônimo da API, defina `GITHUB_TOKEN` ou `GH_TOKEN` no ambiente (ou use `agent-init upgrade --no-self-update`).
 
-No Windows, feche o CLI e atualize manualmente. Verifique o SHA-256 do novo binário e substitua o `agent-init.exe` instalado. O comando `Get-Command agent-init.exe` mostra o caminho atual.
+No Windows, a substituição do executável em execução usa rename-aside (`agent-init.exe` → `agent-init.exe.old`, ou `agent-init.exe.<pid>.old` se um backup anterior ainda estiver em uso), com rollback imediato caso a troca falhe e limpeza de melhor esforço dos arquivos `.old` na execução seguinte. Em diretórios protegidos (ex.: `C:\Program Files`) ou se houver bloqueio persistente de antivírus, feche o CLI e atualize manualmente como fallback: verifique o SHA-256 do novo binário e substitua o `agent-init.exe` instalado (`Get-Command agent-init.exe` mostra o caminho atual).
 
 O comando `agent-init version` exibe a versão do build de release ou a versão do módulo registrada pelo Go. Builds locais sem versão identificável exibem `dev`.
 
