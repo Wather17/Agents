@@ -22,6 +22,12 @@ As informações da pasta `issues/` são um cache local. O GitHub é a fonte de 
 - Não invente requisitos. Consulte o repositório, o histórico e a discussão da issue antes de perguntar.
 - Se uma decisão puder causar quebra de compatibilidade, migração destrutiva, custo externo ou risco de segurança, pare e peça orientação.
 
+### Privacidade pré-push e contenção de vazamentos
+
+- Antes de commitar, confira `git status --short --untracked-files=all` para não incluir arquivos sensíveis soltos (exports pessoais, backups, chaves, `.env`) e alerte se houver artefato sensível na árvore de trabalho.
+- Antes do primeiro `git push` da sessão, verifique `git config user.email` (sem reproduzir o endereço em logs ou comentários públicos): respeite eventual política de autor em `agents:memory` (ex.: `noreply`); em repositório público (ou sendo tornado público) cujo e-mail não seja `noreply` nem esteja autorizado na memória local, pause antes do push e solicite confirmação ou ajuste local. Em repositórios privados/corporativos sem política contrária, não bloqueie o fluxo.
+- Se um commit ou PR já publicado expuser segredo ou dado pessoal indevido: **nunca** execute force push silencioso nem reproduza o dado sensível em logs, comentários ou PRs; recuse o merge, isole o bloqueio apenas na issue/PR afetada pedindo decisão explícita do dono e continue issues independentes quando a identidade Git local para novos commits estiver segura.
+
 ### Sincronização inicial com o upstream
 
 Antes de editar código ou iniciar uma tarefa nova (respeitando uma revisão fixa quando solicitada pelo usuário):

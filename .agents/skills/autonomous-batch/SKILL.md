@@ -66,7 +66,7 @@ Para a issue escolhida:
 5. Implemente somente o escopo da issue.
 6. Adicione testes para sucesso, erro e bordas relevantes.
 7. Execute os comandos de validação da issue e os padrões do projeto.
-8. Revise o diff e os secrets antes de commitar. Aplique o filtro de `project-docs` e inclua no mesmo PR a documentação pertinente.
+8. Revise o diff e aplique a guarda de privacidade pré-push de `AGENTS.md` §2 (secrets, arquivos sensíveis untracked e identidade Git) antes de commitar e enviar. Aplique o filtro de `project-docs` e inclua no mesmo PR a documentação pertinente.
 9. Faça commits pequenos e descritivos.
 10. Faça push e abra o PR para `main` contendo `Resolves #<numero>` quando ainda não houver um PR. Se estiver retomando, faça push para atualizar o PR existente.
 
@@ -93,7 +93,7 @@ Se a issue estiver incompleta, registre a menor pergunta necessária e marque `s
 
 Se um teste falhar por causa da implementação, corrija o código. Se a falha for preexistente ou externa ao escopo, confirme com histórico/testes, documente no PR e bloqueie apenas essa issue quando necessário.
 
-Se houver conflito com alterações do usuário, não faça stash, reset ou checkout destrutivo. Preserve o worktree e peça orientação.
+Se houver conflito com alterações do usuário, não faça stash, reset ou checkout destrutivo. Preserve o worktree e peça orientação. Em caso de vazamento de privacidade ou segredo já publicado, siga o protocolo de contenção redacionada de `AGENTS.md` §2, isolando apenas a issue/PR afetada e seguindo issues independentes quando seguro.
 
 ## 7. Encerramento do Lote
 

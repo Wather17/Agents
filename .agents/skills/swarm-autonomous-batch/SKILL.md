@@ -51,7 +51,7 @@ Para cada cluster despachado até o limite de workers ativos (padrão `3`):
      - NÃO rode `./scripts/sync-issues.sh` nem escolha outra issue fora do cluster.
      - NÃO troque para `main` e NÃO execute `gh pr merge`.
      - Se atualizar o próprio arquivo de memória (`AGENTS.md`/`GEMINI.md`/`CLAUDE.md`), commite na branch atual junto com a entrega (sem secrets).
-  3. Valide testes, lint/vet e build aplicáveis, revise o diff/secrets, faça push e abra o PR para `main` com `Resolves #<n1>`.
+  3. Valide testes, lint/vet e build aplicáveis, revise o diff e a guarda de privacidade (`AGENTS.md` §2, sem secrets nem dados sensíveis no retorno), faça push e abra o PR para `main` com `Resolves #<n1>`.
 - **Fronteira de arquivos:** <arquivos esperados e restrições de outros workers ativos>.
 - **Formato obrigatório de retorno:**
   - `STATUS`: `PR_READY` | `BLOCKED` | `NEEDS_REFINEMENT` | `CONFLICT`
@@ -78,7 +78,7 @@ Use o fluxo acima de forma agnóstica e concretize criação, isolamento e limpe
 
 Quando um worker retornar `PR_READY`:
 
-1. Valide todos os **Gates de Integração** definidos em `autonomous-batch` (§5: critérios de aceite, testes locais reportados, diff/secrets, documentação `project-docs`, ausência de conflitos/comentários pendentes e CI verde via `gh pr checks <PR> --watch`).
+1. Valide todos os **Gates de Integração** definidos em `autonomous-batch` (§5: critérios de aceite, testes locais reportados, diff/secrets e guarda de privacidade de `AGENTS.md` §2, documentação `project-docs`, ausência de conflitos/comentários pendentes e CI verde via `gh pr checks <PR> --watch`). Em caso de vazamento já publicado, recuse o merge sem reproduzir o dado sensível e isole apenas o PR afetado conforme `AGENTS.md` §2.
 2. Se outro PR do lote avançou `main` e causou desatualização ou conflito, atualize o PR (`gh pr update-branch`) ou instrua o próprio worker a fazer rebase sobre `origin/main`, revalidar e reenviar antes do merge.
 3. Estando tudo verde, execute o merge conforme `autonomous-batch` (§5, com `--match-head-commit <SHA-validado> --delete-branch`), confirme o fechamento da issue, remova `status:in-progress` (e eventual `status:ready` residual) da issue fechada e rode `git fetch --prune origin`.
 4. **Se o cluster do worker tiver próxima issue (`#B`):**
