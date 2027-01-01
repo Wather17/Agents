@@ -4,27 +4,115 @@ on:
   push:
     tags:
       - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'SemVer bump mode (auto inspects Conventional Commits since latest root vX.Y.Z tag)'
+        required: true
+        type: choice
+        default: auto
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+      version:
+        description: 'Optional explicit version override (e.g. v0.9.0)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Calculate version and write summary without tagging or publishing'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name == 'push' && github.ref || 'dispatch' }}
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Prepare release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      should_publish: ${{ steps.resolve.outputs.should_publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve target version
+        id: resolve
+        shell: bash
+        env:
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            version="$GITHUB_REF_NAME"
+            should_publish="true"
+            printf '### Release version plan\n\nTriggered by tag push: `%s`\n' "$version" >> "$GITHUB_STEP_SUMMARY"
+          else
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              printf '::error::workflow_dispatch releases must run from refs/heads/main (got %s)\n' "$GITHUB_REF" >&2
+              exit 1
+            fi
+            args=(--bump "$INPUT_BUMP" --summary-file "$GITHUB_STEP_SUMMARY")
+            if [ -n "$INPUT_VERSION" ]; then
+              args+=(--version "$INPUT_VERSION")
+            fi
+            version="$(bash .github/scripts/next-version.sh "${args[@]}")"
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              should_publish="false"
+              printf '> Dry run enabled: no tag or GitHub Release will be created.\n' >> "$GITHUB_STEP_SUMMARY"
+            else
+              should_publish="true"
+            fi
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          printf 'should_publish=%s\n' "$should_publish" >> "$GITHUB_OUTPUT"
+
   build-and-validate:
+    needs: prepare
+    if: needs.prepare.outputs.should_publish == 'true'
     uses: ./.github/workflows/build-agent-init.yml
     with:
-      version: ${{ github.ref_name }}
+      version: ${{ needs.prepare.outputs.version }}
 
   publish:
     name: Publish verified artifacts
-    needs: build-and-validate
+    needs: [prepare, build-and-validate]
+    if: needs.prepare.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Create and push release tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_VERSION}" >/dev/null 2>&1; then
+            printf '::error::Tag %s already exists on origin\n' "$RELEASE_VERSION" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$RELEASE_VERSION" -m "release: agent-init $RELEASE_VERSION"
+          git push origin "refs/tags/${RELEASE_VERSION}"
+
       - uses: actions/download-artifact@v4
         with:
           name: agent-init-release
@@ -37,8 +125,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: agent-init ${{ github.ref_name }}
+          tag_name: ${{ needs.prepare.outputs.version }}
+          name: agent-init ${{ needs.prepare.outputs.version }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: dist/*

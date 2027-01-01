@@ -60,8 +60,11 @@ jobs:
           bash -n .github/scripts/build-release.sh
           bash -n .github/scripts/smoke-release.sh
           bash -n .github/scripts/install_test.sh
+          bash -n .github/scripts/next-version.sh
+          bash -n .github/scripts/next-version_test.sh
           bash internal/templates/sync-issues_test.sh
           bash .github/scripts/install_test.sh
+          bash .github/scripts/next-version_test.sh
           test -x scripts/sync-issues.sh
 
       - name: Build and verify release files

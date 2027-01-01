@@ -190,7 +190,24 @@ Se a consulta ou a atualização do CLI falhar, o comando avisa e aplica os temp
 
 ## Releases
 
-As releases do módulo raiz usam tags SemVer no formato `vMAJOR.MINOR.PATCH`, como `v1.2.3`. As versões anteriores continuam associadas às tags `agent-init/v*`.
+As releases do módulo raiz usam tags SemVer no formato `vMAJOR.MINOR.PATCH`, como `v1.2.3`. As versões anteriores continuam associadas às tags `agent-init/v*` e são ignoradas ao calcular a próxima versão.
+
+**Via GitHub Actions (recomendado, a partir de `main`):**
+
+```bash
+# Simular o próximo SemVer a partir dos Conventional Commits (sem criar tag ou release)
+gh workflow run release.yml -f dry_run=true
+
+# Publicar calculando automaticamente o bump (auto | patch | minor | major)
+gh workflow run release.yml -f bump=auto
+
+# Publicar com override explícito de versão
+gh workflow run release.yml -f version=v1.2.3
+```
+
+O workflow calcula a versão em `.github/scripts/next-version.sh`, valida o build e os smoke tests nos três sistemas operacionais, cria a tag anotada com `GITHUB_TOKEN` (sem re-disparar o gatilho de push) e publica a release.
+
+**Via push manual de tag (alternativa):**
 
 ```bash
 git tag -a v1.2.3 -m "release: agent-init v1.2.3"
