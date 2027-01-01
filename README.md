@@ -5,7 +5,7 @@ O Agents reúne prompts, skills e o CLI `agent-init`, que instala a configuraç�
 ## Requisitos
 
 - [Go](https://go.dev/doc/install) instalado (1.23+) para a instalação inicial via `go install`
-- [GitHub CLI (gh)](https://cli.github.com/) instalado e autenticado para atualizar o CLI e usar o script `scripts/sync-issues.sh`
+- [GitHub CLI (gh)](https://cli.github.com/) instalado e autenticado apenas para usar o script `scripts/sync-issues.sh` (não é necessário para `agent-init update`)
 
 ## Instalação
 
@@ -46,7 +46,7 @@ Após a verificação, salve o binário como `agent-init.exe` em um diretório q
 
 ## Atualizando
 
-Em Linux/WSL e macOS, `agent-init update` compara a versão instalada com a última release estável do GitHub. Quando há uma versão mais nova, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável atomicamente. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando.
+Em Linux/WSL e macOS, `agent-init update` consulta diretamente a API pública do GitHub via HTTPS (sem exigir `gh`), compara a versão instalada com a última release estável, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável atomicamente. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando. Caso atinja o limite de taxa anônimo da API, defina `GITHUB_TOKEN` ou `GH_TOKEN` no ambiente (ou use `agent-init upgrade --no-self-update`).
 
 No Windows, feche o CLI e atualize manualmente. Verifique o SHA-256 do novo binário e substitua o `agent-init.exe` instalado. O comando `Get-Command agent-init.exe` mostra o caminho atual.
 

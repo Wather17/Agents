@@ -6,11 +6,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"golang.org/x/mod/semver"
 )
@@ -20,12 +24,28 @@ const (
 	releaseRepository = "Wather17/Agents"
 	checksumAsset     = "checksums.txt"
 	skipSelfUpdateEnv = "AGENT_INIT_SKIP_SELF_UPDATE"
+	metadataTimeout   = 30 * time.Second
+	downloadTimeout   = 2 * time.Minute
+	maxMetadataSize   = 1 << 20  // 1 MiB
+	maxChecksumSize   = 1 << 20  // 1 MiB
+	maxAssetSize      = 64 << 20 // 64 MiB
 )
 
+// releaseAPIBaseURL can be overridden at link time (-X main.releaseAPIBaseURL=...)
+// or in package tests to point at an httptest server without exposing a runtime
+// redirect environment variable in production builds.
+var releaseAPIBaseURL = "https://api.github.com"
+
+type releaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+}
+
 type releaseMetadata struct {
-	Tag          string `json:"tagName"`
-	IsDraft      *bool  `json:"isDraft"`
-	IsPrerelease *bool  `json:"isPrerelease"`
+	Tag          string         `json:"tag_name"`
+	IsDraft      *bool          `json:"draft"`
+	IsPrerelease *bool          `json:"prerelease"`
+	Assets       []releaseAsset `json:"assets"`
 }
 
 func selfUpdate(installed string) (bool, error) {
@@ -46,7 +66,7 @@ func updateExecutable(target, installed string) (bool, error) {
 			return false, fmt.Errorf("reading installed version: %w", err)
 		}
 	}
-	release, err := latestStableRelease()
+	release, err := latestStableRelease(installed)
 	if err != nil {
 		return false, err
 	}
@@ -73,7 +93,7 @@ func updateExecutable(target, installed string) (bool, error) {
 	defer os.RemoveAll(updateDir)
 
 	fmt.Printf("Updating %s from release %s...\n", packagePath, release.Tag)
-	if err := downloadReleaseAssets(updateDir, asset, release.Tag); err != nil {
+	if err := downloadReleaseAssets(updateDir, asset, release, installed); err != nil {
 		return false, err
 	}
 	assetPath := filepath.Join(updateDir, asset)
@@ -96,16 +116,101 @@ func comparableVersion(raw string) (string, error) {
 	return version, nil
 }
 
-func latestStableRelease() (releaseMetadata, error) {
-	cmd := exec.Command(
-		"gh", "release", "view", "--repo", releaseRepository,
-		"--json", "tagName,isDraft,isPrerelease",
-	)
-	cmd.Stderr = os.Stderr
-	data, err := cmd.Output()
-	if err != nil {
-		return releaseMetadata{}, fmt.Errorf("querying latest stable release with gh: %w", err)
+func githubToken() string {
+	if token := strings.TrimSpace(os.Getenv("GITHUB_TOKEN")); token != "" {
+		return token
 	}
+	return strings.TrimSpace(os.Getenv("GH_TOKEN"))
+}
+
+func parseAPIBaseURL() (*url.URL, error) {
+	parsed, err := url.Parse(strings.TrimRight(releaseAPIBaseURL, "/"))
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil, fmt.Errorf("invalid release API base URL %q", releaseAPIBaseURL)
+	}
+	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopbackHost(parsed.Hostname())) {
+		return nil, fmt.Errorf("insecure release API URL scheme %q", parsed.Scheme)
+	}
+	return parsed, nil
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func validateDownloadURL(rawURL string, apiBase *url.URL) (*url.URL, error) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil, fmt.Errorf("invalid release asset URL %q", rawURL)
+	}
+	if parsed.Scheme == "https" {
+		return parsed, nil
+	}
+	if parsed.Scheme == "http" && apiBase.Scheme == "http" && isLoopbackHost(apiBase.Hostname()) && isLoopbackHost(parsed.Hostname()) {
+		return parsed, nil
+	}
+	return nil, fmt.Errorf("refusing insecure release asset download URL scheme %q", parsed.Scheme)
+}
+
+func newHTTPClient(timeout time.Duration, apiHost string) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return fmt.Errorf("stopped after 10 redirects")
+			}
+			// Never forward GitHub API credentials to other hosts (e.g., CDN/S3).
+			if !strings.EqualFold(req.URL.Host, apiHost) {
+				req.Header.Del("Authorization")
+			}
+			return nil
+		},
+	}
+}
+
+func httpStatusError(action string, resp *http.Response) error {
+	if resp.StatusCode == http.StatusTooManyRequests ||
+		(resp.StatusCode == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0") {
+		return fmt.Errorf("%s: GitHub API rate limit exceeded (HTTP %d); set GITHUB_TOKEN or GH_TOKEN, or run upgrade with --no-self-update", action, resp.StatusCode)
+	}
+	return fmt.Errorf("%s: GitHub returned HTTP %d %s", action, resp.StatusCode, http.StatusText(resp.StatusCode))
+}
+
+func latestStableRelease(installed string) (releaseMetadata, error) {
+	apiBase, err := parseAPIBaseURL()
+	if err != nil {
+		return releaseMetadata{}, err
+	}
+	endpoint := fmt.Sprintf("%s/repos/%s/releases/latest", apiBase.String(), releaseRepository)
+	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return releaseMetadata{}, fmt.Errorf("building release metadata request: %w", err)
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "agent-init/"+installed)
+	if token := githubToken(); token != "" && strings.EqualFold(req.URL.Host, apiBase.Host) {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	client := newHTTPClient(metadataTimeout, apiBase.Host)
+	resp, err := client.Do(req)
+	if err != nil {
+		return releaseMetadata{}, fmt.Errorf("querying latest stable release: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return releaseMetadata{}, httpStatusError("querying latest stable release", resp)
+	}
+	data, err := readLimited(resp.Body, maxMetadataSize, "release metadata")
+	if err != nil {
+		return releaseMetadata{}, fmt.Errorf("reading stable release metadata: %w", err)
+	}
+
 	var release releaseMetadata
 	if err := json.Unmarshal(data, &release); err != nil {
 		return releaseMetadata{}, fmt.Errorf("decoding stable release metadata: %w", err)
@@ -116,21 +221,92 @@ func latestStableRelease() (releaseMetadata, error) {
 	return release, nil
 }
 
-func downloadReleaseAssets(destination, asset, tag string) error {
-	cmd := exec.Command(
-		"gh", "release", "download", tag,
-		"--repo", releaseRepository,
-		"--pattern", asset,
-		"--pattern", checksumAsset,
-		"--dir", destination,
-		"--clobber",
-	)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("downloading release %s with gh: %w", tag, err)
+func downloadReleaseAssets(destination, asset string, release releaseMetadata, installed string) error {
+	apiBase, err := parseAPIBaseURL()
+	if err != nil {
+		return err
+	}
+
+	assetURL, err := findReleaseAssetURL(release, asset)
+	if err != nil {
+		return err
+	}
+	checksumURL, err := findReleaseAssetURL(release, checksumAsset)
+	if err != nil {
+		return err
+	}
+
+	if err := downloadAsset(assetURL, filepath.Join(destination, asset), asset, maxAssetSize, apiBase, installed); err != nil {
+		return err
+	}
+	if err := downloadAsset(checksumURL, filepath.Join(destination, checksumAsset), checksumAsset, maxChecksumSize, apiBase, installed); err != nil {
+		return err
 	}
 	return nil
+}
+
+func findReleaseAssetURL(release releaseMetadata, name string) (string, error) {
+	for _, entry := range release.Assets {
+		if entry.Name == name && entry.BrowserDownloadURL != "" {
+			return entry.BrowserDownloadURL, nil
+		}
+	}
+	return "", fmt.Errorf("release %s is missing expected asset %q", release.Tag, name)
+}
+
+func downloadAsset(rawURL, destination, assetName string, maxBytes int64, apiBase *url.URL, installed string) error {
+	targetURL, err := validateDownloadURL(rawURL, apiBase)
+	if err != nil {
+		return fmt.Errorf("downloading %s: %w", assetName, err)
+	}
+
+	req, err := http.NewRequest(http.MethodGet, targetURL.String(), nil)
+	if err != nil {
+		return fmt.Errorf("building download request for %s: %w", assetName, err)
+	}
+	req.Header.Set("User-Agent", "agent-init/"+installed)
+	if token := githubToken(); token != "" && strings.EqualFold(req.URL.Host, apiBase.Host) {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	client := newHTTPClient(downloadTimeout, apiBase.Host)
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("downloading %s: %w", assetName, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return httpStatusError("downloading "+assetName, resp)
+	}
+
+	out, err := os.OpenFile(destination, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("creating file for %s: %w", assetName, err)
+	}
+	written, err := io.Copy(out, io.LimitReader(resp.Body, maxBytes+1))
+	closeErr := out.Close()
+	if err != nil {
+		return fmt.Errorf("saving %s: %w", assetName, err)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("closing %s: %w", assetName, closeErr)
+	}
+	if written > maxBytes {
+		return fmt.Errorf("downloading %s: response exceeded maximum allowed size (%d bytes)", assetName, maxBytes)
+	}
+	return nil
+}
+
+func readLimited(reader io.Reader, maxBytes int64, label string) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%s exceeded maximum allowed size (%d bytes)", label, maxBytes)
+	}
+	return data, nil
 }
 
 func releaseAssetName() (string, error) {

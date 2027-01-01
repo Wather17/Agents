@@ -3,13 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -73,51 +73,56 @@ func TestCLIAppliesLocalTemplates(t *testing.T) {
 
 func TestCLIUpdatesAndRelaunchesWithFixtureRelease(t *testing.T) {
 	const oldVersion, newVersion = "v1.2.2", "v1.2.3"
-	fixture, calls := prepareReleaseFixture(t, newVersion)
-	dir := filepath.Dir(fixture)
-	binary := filepath.Join(dir, "agent-init")
-	previous := buildCLIFixture(t, binary, oldVersion)
+	fx := prepareReleaseFixture(t, newVersion)
+	dir := filepath.Dir(fx.target)
+	binName := "agent-init"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	binary := filepath.Join(dir, binName)
+	previous := buildCLIFixture(t, binary, oldVersion, fx.server.URL)
 	replacement := filepath.Join(dir, "new-release")
-	replacementBytes := buildCLIFixture(t, replacement, newVersion)
-	t.Setenv("AGENT_TEST_RELEASE_SOURCE", replacement)
-	t.Setenv("AGENT_TEST_RELEASE_DIGEST", fmt.Sprintf("%x", sha256.Sum256(replacementBytes)))
+	replacementBytes := buildCLIFixture(t, replacement, newVersion, fx.server.URL)
+	fx.setAssetBytes(replacementBytes)
 	t.Setenv(skipSelfUpdateEnv, "")
 
 	t.Run("checksum mismatch", func(t *testing.T) {
-		t.Setenv("AGENT_TEST_RELEASE_MODE", "invalid-checksum")
+		fx.clearCalls()
+		fx.setBadChecksum(true)
 		output, err := executeCLIFixture(t, binary, "update")
 		if err == nil || !strings.Contains(output, "checksum mismatch") {
 			t.Fatalf("expected a checksum error, got %v\n%s", err, output)
 		}
 		requireCLIBinary(t, binary, previous)
-		assertFileText(t, calls, "view\ndownload "+newVersion+"\n")
+		assertCalls(t, fx.calls(), []string{"view", "download " + fx.asset, "download checksums.txt"})
 	})
 
 	t.Run("newer release", func(t *testing.T) {
-		clearReleaseCalls(t, calls)
+		fx.clearCalls()
+		fx.setBadChecksum(false)
 		output, err := executeCLIFixture(t, binary, "update")
 		if err != nil || !strings.Contains(output, "Update complete") {
 			t.Fatalf("update failed: %v\n%s", err, output)
 		}
 		requireCLIBinary(t, binary, replacementBytes)
-		assertFileText(t, calls, "view\ndownload "+newVersion+"\n")
+		assertCalls(t, fx.calls(), []string{"view", "download " + fx.asset, "download checksums.txt"})
 		if output, err := executeCLIFixture(t, binary, "version"); err != nil || strings.TrimSpace(output) != "agent-init "+newVersion {
 			t.Fatalf("unexpected installed version: %v\n%s", err, output)
 		}
 	})
 
 	t.Run("same release", func(t *testing.T) {
-		clearReleaseCalls(t, calls)
+		fx.clearCalls()
 		output, err := executeCLIFixture(t, binary, "update")
 		if err != nil || !strings.Contains(output, "is up to date") {
 			t.Fatalf("equal-version update failed: %v\n%s", err, output)
 		}
 		requireCLIBinary(t, binary, replacementBytes)
-		assertFileText(t, calls, "view\n")
+		assertCalls(t, fx.calls(), []string{"view"})
 	})
 
 	t.Run("upgrade relaunch", func(t *testing.T) {
-		clearReleaseCalls(t, calls)
+		fx.clearCalls()
 		if err := os.WriteFile(binary, previous, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +142,7 @@ func TestCLIUpdatesAndRelaunchesWithFixtureRelease(t *testing.T) {
 			t.Fatalf("relaunched CLI did not apply the templates: %v", err)
 		}
 		requireCLIBinary(t, binary, replacementBytes)
-		assertFileText(t, calls, "view\ndownload "+newVersion+"\n")
+		assertCalls(t, fx.calls(), []string{"view", "download " + fx.asset, "download checksums.txt"})
 	})
 }
 
@@ -151,9 +156,10 @@ func invokeMain(t *testing.T, args ...string) {
 	main()
 }
 
-func buildCLIFixture(t *testing.T, path, version string) []byte {
+func buildCLIFixture(t *testing.T, path, version, apiBaseURL string) []byte {
 	t.Helper()
-	if output, err := exec.Command("go", "build", "-ldflags", "-X main.Version="+version, "-o", path, ".").CombinedOutput(); err != nil {
+	ldflags := fmt.Sprintf("-X main.Version=%s -X main.releaseAPIBaseURL=%s", version, apiBaseURL)
+	if output, err := exec.Command("go", "build", "-ldflags", ldflags, "-o", path, ".").CombinedOutput(); err != nil {
 		t.Fatalf("building CLI fixture: %v\n%s", err, output)
 	}
 	binary, err := os.ReadFile(path)
@@ -176,12 +182,5 @@ func requireCLIBinary(t *testing.T, path string, want []byte) {
 	data, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(data, want) {
 		t.Fatalf("unexpected executable bytes at %s: %v", path, err)
-	}
-}
-
-func clearReleaseCalls(t *testing.T, path string) {
-	t.Helper()
-	if err := os.WriteFile(path, nil, 0o644); err != nil {
-		t.Fatal(err)
 	}
 }
