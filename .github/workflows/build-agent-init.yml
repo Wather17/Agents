@@ -164,6 +164,6 @@ jobs:
             }
           }
 
-      - name: Probe Windows replacement of a running executable
+      - name: Test Windows self-update and relaunch
         if: runner.os == 'Windows'
-        run: go test -count=1 -v ./cmd/agent-init -run "^TestReplaceExecutableWhileRunning$"
+        run: go test -count=1 -v ./cmd/agent-init -run "^(TestReplaceExecutableWhileRunning|TestCLIUpdatesAndRelaunchesWithFixtureRelease)$"
