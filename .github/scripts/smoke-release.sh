@@ -6,10 +6,17 @@ artifact_dir="$(cd -- "${1:?artifact directory is required}" && pwd)"
 asset="${2:?binary filename is required}"
 version="${3:?version is required}"
 
-(cd -- "$artifact_dir" && sha256sum --strict -c checksums.txt)
+(
+  cd -- "$artifact_dir"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum --strict -c checksums.txt
+  else
+    shasum -a 256 -c checksums.txt
+  fi
+)
 
 exe="$artifact_dir/$asset"
-chmod +x -- "$exe"
+chmod +x "$exe"
 output="$("$exe" version)"
 printf '%s\n' "$output"
 first_line="${output%%$'\n'*}"

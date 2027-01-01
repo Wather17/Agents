@@ -70,6 +70,8 @@ jobs:
         platform:
           - runner: ubuntu-latest
             asset: agent-init-linux-amd64
+          - runner: macos-latest
+            asset: agent-init-darwin-arm64
           - runner: windows-latest
             asset: agent-init-windows-amd64.exe
     runs-on: ${{ matrix.platform.runner }}
