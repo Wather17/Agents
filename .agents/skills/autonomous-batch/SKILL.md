@@ -12,7 +12,7 @@ Esta skill coordena a execução contínua de issues prontas. Um lote é uma fil
 - `main` é a branch de integração.
 - O GitHub é a fonte de verdade; `issues/` é apenas um cache local.
 - Uma issue por branch e por PR é o padrão.
-- O lote deve continuar até não haver mais issues prontas.
+- O lote deve continuar até não haver mais issues prontas no escopo ativo. Quando o usuário informar explicitamente uma lista ou trilha de issues (ex.: `#A..#B`), restrinja a fila estritamente a esse subconjunto e imprima a fila planejada antes de iniciar.
 - Uma issue bloqueada não deve impedir as demais.
 - Nenhuma mudança deve ser executada em paralelo no mesmo worktree.
 
@@ -65,7 +65,7 @@ Para a issue escolhida:
 4. Trabalhe na branch e no worktree decididos na etapa de reivindicação ou retomada.
 5. Implemente somente o escopo da issue.
 6. Adicione testes para sucesso, erro e bordas relevantes.
-7. Execute os comandos de validação da issue e os padrões do projeto.
+7. Execute os comandos de validação da issue e os padrões do projeto, respeitando a integridade de pós-condições de `AGENTS.md` §5 (nunca declare sucesso diante de `exit code != 0` sem diagnóstico; reporte validações impedidas pelo ambiente como `NOT RUN` com o motivo).
 8. Revise o diff e aplique a guarda de privacidade pré-push de `AGENTS.md` §2 (secrets, arquivos sensíveis untracked e identidade Git) antes de commitar e enviar. Aplique o filtro de `project-docs` e inclua no mesmo PR a documentação pertinente.
 9. Faça commits pequenos e descritivos.
 10. Faça push e abra o PR para `main` contendo `Resolves #<numero>` quando ainda não houver um PR. Se estiver retomando, faça push para atualizar o PR existente.
@@ -97,7 +97,7 @@ Se houver conflito com alterações do usuário, não faça stash, reset ou chec
 
 ## 7. Encerramento do Lote
 
-Continue até que não existam issues `status:ready`. Ao final, reporte de forma objetiva:
+Continue até que não existam issues `status:ready` elegíveis no escopo ativo (toda a fila ou o subconjunto explicitamente delimitado pelo usuário). Ao final, reporte de forma objetiva:
 
 - Issues implementadas e PRs mergeados.
 - Issues bloqueadas e o motivo exato.
