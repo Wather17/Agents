@@ -16,7 +16,7 @@ version="${3:?version is required}"
 )
 
 exe="$artifact_dir/$asset"
-chmod +x -- "$exe"
+chmod +x "$exe"
 output="$("$exe" version)"
 printf '%s\n' "$output"
 first_line="${output%%$'\n'*}"
