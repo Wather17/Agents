@@ -26,9 +26,13 @@ Baixe `checksums.txt` e o binário da mesma versão. [GitHub Releases](https://g
 |------------|---------|
 | Linux AMD64 | `agent-init-linux-amd64` |
 | Linux ARM64 | `agent-init-linux-arm64` |
+| macOS AMD64 (Intel) | `agent-init-darwin-amd64` |
+| macOS ARM64 (Apple Silicon) | `agent-init-darwin-arm64` |
 | Windows AMD64 | `agent-init-windows-amd64.exe` |
 
 No Linux, rode `sha256sum --ignore-missing -c checksums.txt` no diretório do download e confira o `OK` ao lado do arquivo baixado. Para Linux AMD64, instale com `install -D -m 0755 agent-init-linux-amd64 ~/.local/bin/agent-init`. Use o arquivo ARM64 no comando quando essa for a arquitetura.
+
+No macOS, rode `shasum -a 256 --ignore-missing -c checksums.txt` no diretório do download e instale com `install -m 0755 agent-init-darwin-arm64 ~/.local/bin/agent-init` (ou `agent-init-darwin-amd64` em Macs Intel). Downloads feitos via `curl` não recebem o atributo `com.apple.quarantine`; se baixar pelo navegador, remova a quarentena com `xattr -d com.apple.quarantine ~/.local/bin/agent-init`.
 
 No Windows, confira o SHA-256 no PowerShell.
 
@@ -42,7 +46,7 @@ Após a verificação, salve o binário como `agent-init.exe` em um diretório q
 
 ## Atualizando
 
-Em Linux/WSL, `agent-init update` compara a versão instalada com a última release estável do GitHub. Quando há uma versão mais nova, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável atomicamente. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando.
+Em Linux/WSL e macOS, `agent-init update` compara a versão instalada com a última release estável do GitHub. Quando há uma versão mais nova, baixa os artefatos da tag consultada, verifica o SHA-256 e substitui o executável atomicamente. Um build local identificado como `dev` pode adotar a release estável pelo mesmo comando.
 
 No Windows, feche o CLI e atualize manualmente. Verifique o SHA-256 do novo binário e substitua o `agent-init.exe` instalado. O comando `Get-Command agent-init.exe` mostra o caminho atual.
 
@@ -174,7 +178,7 @@ git tag -a v1.2.3 -m "release: agent-init v1.2.3"
 git push origin v1.2.3
 ```
 
-A CI e a release usam a mesma receita em `.github/scripts/build-release.sh`. O workflow confere SHA-256 dos três binários e testa a versão e a instalação em Linux AMD64 e Windows AMD64. A release publica os artefatos já validados junto ao `checksums.txt` usado por `agent-init update`.
+A CI e a release usam a mesma receita em `.github/scripts/build-release.sh`. O workflow confere SHA-256 dos cinco binários e testa a versão e a instalação em Linux AMD64, macOS ARM64 e Windows AMD64. A release publica os artefatos já validados junto ao `checksums.txt` usado por `agent-init update`.
 
 ## Workflow Autônomo
 

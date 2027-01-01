@@ -143,6 +143,10 @@ func releaseAssetNameFor(goos, goarch string) (string, error) {
 		return "agent-init-linux-amd64", nil
 	case goos == "linux" && goarch == "arm64":
 		return "agent-init-linux-arm64", nil
+	case goos == "darwin" && goarch == "amd64":
+		return "agent-init-darwin-amd64", nil
+	case goos == "darwin" && goarch == "arm64":
+		return "agent-init-darwin-arm64", nil
 	case goos == "windows" && goarch == "amd64":
 		return "agent-init-windows-amd64.exe", nil
 	default:

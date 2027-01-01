@@ -13,7 +13,7 @@ commit=$(git rev-parse --short HEAD)
 date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 ldflags="-X main.Version=$version -X main.Commit=$commit -X main.Date=$date -s -w"
 
-platforms=(linux/amd64 linux/arm64 windows/amd64)
+platforms=(linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64)
 assets=()
 mkdir -p -- "$output_dir"
 for platform in "${platforms[@]}"; do

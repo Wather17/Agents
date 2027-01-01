@@ -18,6 +18,8 @@ func TestReleaseAssetNameFor(t *testing.T) {
 	}{
 		{name: "linux amd64", goos: "linux", goarch: "amd64", want: "agent-init-linux-amd64"},
 		{name: "linux arm64", goos: "linux", goarch: "arm64", want: "agent-init-linux-arm64"},
+		{name: "darwin amd64", goos: "darwin", goarch: "amd64", want: "agent-init-darwin-amd64"},
+		{name: "darwin arm64", goos: "darwin", goarch: "arm64", want: "agent-init-darwin-arm64"},
 		{name: "windows amd64", goos: "windows", goarch: "amd64", want: "agent-init-windows-amd64.exe"},
 	}
 
@@ -35,7 +37,7 @@ func TestReleaseAssetNameFor(t *testing.T) {
 }
 
 func TestReleaseAssetNameForRejectsUnsupportedPlatform(t *testing.T) {
-	if _, err := releaseAssetNameFor("darwin", "arm64"); err == nil {
+	if _, err := releaseAssetNameFor("freebsd", "amd64"); err == nil {
 		t.Fatal("expected unsupported platform error")
 	}
 }
