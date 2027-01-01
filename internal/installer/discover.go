@@ -11,11 +11,11 @@ import (
 )
 
 var skippedDirectoryNames = map[string]bool{
-	".git":       true,
+	".git":         true,
 	"node_modules": true,
-	"vendor":     true,
-	"dist":       true,
-	".worktrees": true,
+	"vendor":       true,
+	"dist":         true,
+	".worktrees":   true,
 }
 
 // DiscoverTargets walks root up to maxDepth directory levels and returns

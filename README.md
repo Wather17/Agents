@@ -280,8 +280,9 @@ Agents/
 Execute as verificações a partir da raiz.
 
 ```bash
-go test -race ./...
+test -z "$(gofmt -l .)"
 go vet ./...
+go test -race ./...
 go build ./cmd/agent-init
 bash -n scripts/sync-issues.sh
 bash -n internal/templates/sync-issues_test.sh
