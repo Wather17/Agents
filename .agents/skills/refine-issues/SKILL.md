@@ -12,9 +12,10 @@ Esta skill transforma ideias brutas, bugs encontrados e demandas técnicas em is
 Quando esta skill for usada dentro do modo plan, o objetivo da execução é refinar e planejar a issue, não implementar a mudança descrita nela. Nesse contexto:
 
 - A execução do agente consiste em investigar o repositório e o histórico, eliminar ambiguidades essenciais, definir escopo e não-escopo, preencher a issue e deixá-la pronta para um executor posterior.
+- Pesquisa no repositório e rascunhos/artefatos locais são permitidos antes da aprovação, mas **mutações remotas no GitHub** (`gh issue create`, `gh issue edit`, criação de labels) podem ocorrer somente depois de obter consenso, aprovação explícita do plano e aprovação no gate de prontidão da seção 4. Responder perguntas de alinhamento não substitui a aprovação do plano.
+- Se o plano incluir pontos de revisão (*User Review Required*), declare explicitamente o default assumido caso o usuário aprove o documento sem ressalvas, ou bloqueie a publicação até confirmação explícita — nunca publique com decisões ambíguas.
 - O plano de implementação da seção 8 é o plano do trabalho futuro; ele não autoriza alterar código de produção, testes ou configuração durante o refinamento.
 - O resultado esperado é uma issue autossuficiente com estado `status:ready`, `status:needs-refinement` ou `status:blocked`, conforme o gate da seção 4.
-- Se o fluxo incluir criação no GitHub, crie a issue somente depois de obter consenso e passar pelo gate de prontidão da seção 4.
 - Não trate a permanência no modo plan como motivo para executar a implementação. Se o usuário mudar explicitamente o objetivo para implementação, encerre o fluxo de refinamento e siga o fluxo de implementação apropriado.
 
 ## 1. Quando Usar
@@ -41,7 +42,7 @@ Não invente arquivos, símbolos, comandos ou causas. Quando o caminho exato nã
 
 ## 3. Perguntas de Prontidão
 
-Faça perguntas curtas e desafiadoras somente sobre decisões que mudam a implementação:
+Faça perguntas curtas e desafiadoras somente sobre decisões que mudam a implementação. Agrupe decisões independentes em uma única rodada sempre que a ferramenta permitir (reservando rodadas adicionais apenas para decisões dependentes) e apresente sempre uma **opção recomendada** com justificativa breve ancorada no código investigado:
 
 - Qual comportamento atual reproduz o problema?
 - Qual comportamento observável deve existir depois da mudança?
@@ -122,9 +123,9 @@ Use exatamente esta estrutura:
 - [ ] Atualizar [documentação/configuração, se aplicável].
 
 ## 9. Validação
-- Comando: `[comando exato]`
+- Comando local: `[comando rápido/obrigatório no host]`
   - Resultado esperado: `[resultado]`
-- Comando: `[comando de teste ou build]`
+- Comando / CI: `[comando de teste/build local ou check de CI via gh pr checks --watch quando a bateria pesada for delegada à CI]`
   - Resultado esperado: `[resultado]`
 
 ## 10. Dependências, Riscos e Compatibilidade
