@@ -4,12 +4,31 @@ O Agents reúne prompts, skills e o CLI `agent-init`, que instala a configuraç�
 
 ## Requisitos
 
-- [Go](https://go.dev/doc/install) instalado (1.23+) para a instalação inicial via `go install`
+- `curl` (Linux/WSL/macOS) ou PowerShell (Windows) para instalação rápida via binário pré-compilado
 - [GitHub CLI (gh)](https://cli.github.com/) instalado e autenticado apenas para usar o script `scripts/sync-issues.sh` (não é necessário para `agent-init update`)
+- [Go](https://go.dev/doc/install) instalado (1.23+) apenas se preferir compilar via `go install`
 
 ## Instalação
 
-### Via Go
+### Instalação rápida (recomendado)
+
+**Linux / WSL / macOS:**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Wather17/Agents/main/install.sh | sh
+```
+
+O script verifica o SHA-256 automaticamente antes de instalar em `~/.local/bin/agent-init` (ou `${XDG_BIN_HOME}`). Para inspecionar antes de executar, baixe o arquivo `install.sh` primeiro. Variáveis opcionais: `AGENT_INIT_VERSION` (ex.: `v0.8.0`) e `AGENT_INIT_INSTALL_DIR`.
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/Wather17/Agents/main/install.ps1 | iex
+```
+
+O script verifica o SHA-256 automaticamente antes de instalar em `%LOCALAPPDATA%\Programs\agent-init\agent-init.exe` e adiciona o diretório ao `PATH` do usuário de forma idempotente. Variáveis opcionais: `$env:AGENT_INIT_VERSION`, `$env:AGENT_INIT_INSTALL_DIR` e `$env:AGENT_INIT_NO_PATH_UPDATE=1`.
+
+### Via Go (alternativa)
 
 ```bash
 go install github.com/Wather17/Agents/cmd/agent-init@latest
