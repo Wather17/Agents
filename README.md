@@ -183,7 +183,7 @@ O arquivo de prompt e a skill `autonomous-batch` orientam a IA a:
 - Sincronizar e classificar as issues em worktree isolado, preservando o checkout de origem.
 - Priorizar issues prontas por dependências, prioridade, risco e escopo.
 - Executar uma issue por vez, mantendo branches, commits e PRs atômicos.
-- Fazer merge em `main` somente depois dos critérios de aceite, validação local e CI verde.
+- Fazer merge em `main` somente depois dos critérios de aceite, validação local e do gate da Política de CI e Bootstrap (`PASSED`, ou exceção `NOT_CONFIGURED`/`NOT_APPLICABLE` comprovada e registrada; `UNAVAILABLE`/`FAILED` sempre bloqueiam).
 - Bloquear issues incompletas sem interromper as demais do lote.
 - Continuar até não haver mais issues prontas.
 - `swarm-autonomous-batch`: coordena múltiplos workers com worktrees isolados e agrupamento de dependências (máximo padrão de 3 workers).

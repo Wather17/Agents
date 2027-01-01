@@ -45,6 +45,8 @@ Ordene issues prontas por:
 3. Menor risco e menor escopo.
 4. Data de criação mais antiga.
 
+Quando uma issue existente e desbloqueada configurar a primeira CI do repositório, priorize-a respeitando dependências e prioridades explícitas. Não crie nem configure CI automaticamente fora do escopo aprovado, nem exija CI como pré-condição universal de projetos experimentais.
+
 ### Trabalho existente e retomada
 
 Antes de reivindicar, criar uma branch ou abrir um PR:
@@ -77,11 +79,29 @@ Não agrupe issues diferentes no mesmo PR. Se a implementação revelar trabalho
 O merge automático só é permitido quando todos os gates forem verdadeiros:
 
 - Critérios de aceite atendidos.
-- Testes, formatação, lint/vet e build locais aplicáveis passaram.
+- Testes, formatação, lint/vet e build locais aplicáveis passaram (ou `NOT RUN` justificado quando impedido pelo ambiente, condicionando o merge à validação efetiva).
 - Diff revisado e limitado ao escopo.
 - PR sem conflitos.
-- CI verde, verificada com `gh pr checks --watch`.
+- Estado da CI classificado no `HEAD` exato conforme a **Política de CI e Bootstrap** abaixo (nunca usar `--admin`, desabilitar proteções, alterar permissões ou mascarar resultados).
 - Nenhuma revisão ou comentário pendente que exija mudança.
+
+### Política de CI e Bootstrap
+
+Antes de cada merge (inclusive de PRs preparados em bootstrap), consulte: a base remota atualizada, a configuração de CI conhecida (workflows e checks externos aplicáveis), histórico/evidência durável de CI anteriormente estabelecida (runs/PRs anteriores no remoto ou nota curta em `agents:memory`), regras de proteção/rulesets da branch base e os checks/status do `HEAD` exato do PR. Ausência de `.github/workflows` ou resposta vazia de `gh pr checks`, isoladamente, **não** comprova bootstrap. Exigências explícitas de CI na issue e políticas do repositório têm sempre precedência sobre a exceção de bootstrap.
+
+| Estado | Evidência obrigatória | Ação e condição de merge |
+| :--- | :--- | :--- |
+| `PASSED` | Todos os checks aplicáveis concluídos com sucesso no `HEAD` exato (`gh pr checks --watch`). | Permite merge se os demais gates forem satisfeitos. |
+| `PENDING` | Checks aplicáveis em execução ou na fila. | Aguarde conclusão com `gh pr checks --watch` antes de decidir. |
+| `FAILED` | Um ou mais checks aplicáveis falharam. | Corrija na branch e revalide, ou bloqueie apenas essa issue se a causa for externa ao escopo. |
+| `NOT_CONFIGURED` | Bootstrap confirmado: sem workflows/CI nem checks externos aplicáveis, sem evidência histórica de CI estabelecida, sem checks obrigatórios/rulesets exigindo CI e sem requisito explícito de CI na issue. | Permite merge normal mediante demais gates e validação local aplicável. Registre no PR/relatório o estado `NOT_CONFIGURED`, evidências consultadas, comandos, resultados, SHA validado e motivo. **Nunca** apresente CI ausente como CI verde. |
+| `NOT_APPLICABLE` | Não aplicabilidade dos checks para aquele PR verificável por regra documentada (ex.: filtro de path/branch) e nenhum check obrigatório ou requisito explícito exige o check. | Permite merge se demais gates forem satisfeitos; registre a regra e a evidência no PR. |
+| `UNAVAILABLE` | API indisponível, permissão insuficiente, check obrigatório omitido, ausência inesperada após CI estabelecida ou evidência inconclusiva. | Investigue e **bloqueie a integração** até resolver; nunca trate como `NOT_CONFIGURED` nem `NOT_APPLICABLE`. |
+
+**Regras de transição e evidência durável:**
+
+- **Primeira CI:** o PR que introduz a primeira CI deve comprovar `PASSED` nos checks aplicáveis no próprio `HEAD` antes do merge. Se a plataforma impedir execução pré-merge, bloqueie o PR e solicite decisão explícita sem alegar sucesso.
+- **Fim do bootstrap (sem retorno silencioso):** após a integração da primeira CI (ou ao detectar CI estabelecida no histórico remoto / `agents:memory`), reavalie a base antes de cada merge seguinte. Regressões, remoções de workflow ou checks ausentes inesperadamente passam a ser `UNAVAILABLE`/`FAILED`, nunca `NOT_CONFIGURED`. Ao estabelecer a primeira CI, registre evidência auditável (PR/run remoto ou nota curta em `agents:memory`). Se o estado anterior não puder ser determinado com segurança, trate como `UNAVAILABLE`.
 
 Com todos os gates atendidos, execute `gh pr merge <PR> --merge --match-head-commit <SHA-validado>` e confirme o fechamento da issue. Em seguida, remova `status:in-progress` (e eventual `status:ready` residual) da issue fechada de forma idempotente (`gh issue edit <numero> --remove-label status:in-progress`). Atualize `origin/main` com `git fetch --prune origin` para a próxima issue.
 

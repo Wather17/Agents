@@ -317,3 +317,93 @@ func TestSwarmAutonomousBatchSkillContractAndMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestBootstrapCIPolicyContractAcrossAllAgents(t *testing.T) {
+	// These assertions verify template/instruction contract propagation across
+	// all supported agents; runtime LLM behavior is evaluated separately by
+	// scenario exercises documented in issue #68.
+	batchData, err := Read(".agents/skills/autonomous-batch/SKILL.md")
+	if err != nil {
+		t.Fatalf("failed to read autonomous-batch skill: %v", err)
+	}
+	batchSkill := string(batchData)
+	for _, expected := range []string{
+		"### Política de CI e Bootstrap",
+		"`PASSED`",
+		"`PENDING`",
+		"`FAILED`",
+		"`NOT_CONFIGURED`",
+		"`NOT_APPLICABLE`",
+		"`UNAVAILABLE`",
+		"nunca usar `--admin`",
+		"Nunca** apresente CI ausente como CI verde",
+		"Primeira CI",
+		"Fim do bootstrap",
+		"agents:memory",
+		"precedência",
+	} {
+		if !strings.Contains(batchSkill, expected) {
+			t.Errorf("autonomous-batch skill missing bootstrap CI policy contract %q", expected)
+		}
+	}
+
+	swarmData, err := Read(".agents/skills/swarm-autonomous-batch/SKILL.md")
+	if err != nil {
+		t.Fatalf("failed to read swarm-autonomous-batch skill: %v", err)
+	}
+	swarmSkill := string(swarmData)
+	for _, expected := range []string{
+		"Política de CI e Bootstrap",
+		"único responsável",
+		"`UNAVAILABLE`",
+		"workers não têm permissão de integrar",
+	} {
+		if !strings.Contains(swarmSkill, expected) {
+			t.Errorf("swarm-autonomous-batch skill missing bootstrap CI contract %q", expected)
+		}
+	}
+
+	refineData, err := Read(".agents/skills/refine-issues/SKILL.md")
+	if err != nil {
+		t.Fatalf("failed to read refine-issues skill: %v", err)
+	}
+	refineSkill := string(refineData)
+	for _, expected := range []string{
+		"Política de CI e Bootstrap",
+		"exigências explícitas desta issue prevalecem",
+	} {
+		if !strings.Contains(refineSkill, expected) {
+			t.Errorf("refine-issues skill missing conditional CI DoD %q", expected)
+		}
+	}
+
+	for _, agent := range []Agent{Antigravity, Codex, OpenCode, Claude} {
+		files, err := FilesFor(agent)
+		if err != nil {
+			t.Fatalf("FilesFor(%s): %v", agent, err)
+		}
+		var promptPath string
+		for _, file := range files {
+			if file.Prompt {
+				promptPath = file.SourcePath
+				break
+			}
+		}
+		data, err := Read(promptPath)
+		if err != nil {
+			t.Fatalf("Read(%q): %v", promptPath, err)
+		}
+		prompt := string(data)
+		for _, expected := range []string{
+			"Política de CI e Bootstrap",
+			"`NOT_CONFIGURED`",
+			"`NOT_APPLICABLE`",
+			"`UNAVAILABLE`",
+			"`--admin`",
+		} {
+			if !strings.Contains(prompt, expected) {
+				t.Errorf("%s prompt (%s) missing bootstrap CI rule %q", agent, promptPath, expected)
+			}
+		}
+	}
+}
