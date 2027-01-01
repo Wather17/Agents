@@ -37,7 +37,7 @@ Antes de editar código ou iniciar uma tarefa nova (respeitando uma revisão fix
 3. Em branch base limpa e alinhada ou apenas atrás do upstream, atualize com `git pull --ff-only --no-rebase` e confirme `git rev-parse HEAD '@{upstream}'` antes de editar.
 4. Em checkout sujo, `detached HEAD`, sem upstream, adiantado ou divergente: nunca force atualização, troque de branch ou execute stash, reset, rebase ou merge automático; reporte o estado. Para trabalho novo, se seguro, crie um worktree isolado sobre a referência remota atualizada após o fetch preservando o checkout original.
 5. Se o remoto estiver indisponível, registre que a base não foi verificada e não parta de base potencialmente velha para mudanças novas sem direção explícita.
-6. Para trabalho retomado ou em lote (`autonomous-batch`), preserve a branch em andamento e as regras de worktree, sem aplicar `pull` da base sobre uma branch de feature.
+6. Para trabalho retomado ou em lote (`autonomous-batch`), preserve a branch em andamento e as regras de worktree, sem aplicar `pull` da base sobre uma branch de feature. Em worktree secundário já criado pelo Controller sobre `origin/main` atualizado cujo gitdir compartilhado esteja somente leitura na sandbox, o worker não precisa repetir `git fetch` — confirma branch/base local e delega operações Git/remotas ao Controller conforme `swarm-autonomous-batch`.
 
 ## 3. Issue Pronta
 
@@ -61,6 +61,7 @@ Use commits pequenos no padrão Conventional Commits (`feat`, `fix`, `refactor`,
 
 Invariantes obrigatórios de integração (detalhados passo a passo em `autonomous-batch`):
 
+- Nunca declare etapa, sincronização, teste ou build como concluído com sucesso se qualquer comando relevante retornou `exit code != 0` sem diagnóstico confirmado do estado real (`git status`, `HEAD`, causa do erro). Quando uma validação não puder rodar por limite de ambiente, toolchain ou memória, reporte-a explicitamente como `NOT RUN` com o motivo objetivo e condicione o merge à validação efetiva (ex.: CI verde).
 - Abrir ou atualizar o PR para `main` contendo `Resolves #<numero>`, resumo, critérios atendidos, comandos executados e riscos conhecidos.
 - Só fazer merge quando os critérios de aceite estiverem atendidos, as validações locais (formatação, testes, lint/vet e build) tiverem passado, a CI estiver verde (`gh pr checks --watch`) e não houver conflitos nem comentários pendentes.
 - Sempre que alterar o próprio arquivo de memória (`AGENTS.md`, `GEMINI.md` ou `CLAUDE.md`), inclusive notas no bloco de memória local do projeto, faça o commit dessa alteração na branch atual junto com o trabalho em andamento (sem incluir secrets).
